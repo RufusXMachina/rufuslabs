@@ -1,0 +1,123 @@
+- id: 'front_porch_person_and_animal_alert'
+  alias: 'Front Porch Person & Animal Alert'
+  description: 'Send push notification with snapshot via Frigate MQTT events and open Front Porch camera card'
+  trigger:
+    - platform: mqtt
+      topic: frigate/events
+  condition:
+    - condition: template
+      value_template: >-
+        {{
+          trigger.payload_json['after']['camera'] == 'front_porch'
+          and trigger.payload_json['after']['label'] in ['person', 'dog', 'cat']
+          and (
+            trigger.payload_json['type'] == 'new'
+            or (trigger.payload_json['type'] == 'end' and trigger.payload_json['after']['has_clip'])
+          )
+        }}
+  action:
+    - variables:
+        event_id: "{{ trigger.payload_json['after']['id'] }}"
+        label: "{{ trigger.payload_json['after']['label'] | title }}"
+        is_update: "{{ trigger.payload_json['type'] == 'end' }}"
+        thumb_url: "/api/frigate/notifications/{{ trigger.payload_json['after']['id'] }}/thumbnail.jpg"
+    - action: notify.mobile_app_pixel_10_pro_xl
+      data:
+        title: "Front Porch Alert"
+        message: "{{ label }} detected on Front Porch!"
+        data:
+          image: "{{ thumb_url }}"
+          clickAction: "/cameras/front-porch"
+          tag: "{{ event_id }}"
+          alert_once: true
+          notification_icon: "mdi:shield-account"
+    - action: notify.mobile_app_stevens_ipad
+      data:
+        title: "Front Porch Alert"
+        message: "{{ label }} detected on Front Porch!"
+        data:
+          image: "{{ thumb_url }}"
+          url: "/cameras/front-porch"
+          tag: "{{ event_id }}"
+          push:
+            interruption-level: "{{ 'passive' if is_update else 'active' }}"
+  mode: parallel
+  max: 5
+
+- id: 'simplisafe_arm_disarm_alert'
+  alias: 'SimpliSafe Arm & Disarm Alert'
+  description: 'Notify when SimpliSafe is armed, disarmed, or triggered'
+  trigger:
+    - platform: state
+      entity_id: alarm_control_panel.alarm_control_panel
+      to:
+        - disarmed
+        - armed_home
+        - armed_away
+        - triggered
+  condition:
+    - condition: template
+      value_template: "{{ trigger.from_state.state not in ['unavailable', 'unknown'] }}"
+  action:
+    - variables:
+        state_label: >-
+          {% set s = trigger.to_state.state %}
+          {% if s == 'armed_home' %}Armed (Home)
+          {% elif s == 'armed_away' %}Armed (Away)
+          {% elif s == 'disarmed' %}Disarmed
+          {% elif s == 'triggered' %}ALARM TRIGGERED!
+          {% else %}{{ s | title }}{% endif %}
+        detail: "{{ state_attr('event.alarm_control_panel_system_events', 'last_event_info') or trigger.to_state.attributes.get('changed_by') or ('Status changed to ' ~ state_label) }}"
+    - action: notify.mobile_app_pixel_10_pro_xl
+      data:
+        title: "SimpliSafe: {{ state_label }}"
+        message: "{{ detail }}"
+        data:
+          clickAction: "/lovelace"
+          tag: "simplisafe-status"
+          notification_icon: "mdi:shield-home"
+    - action: notify.mobile_app_stevens_ipad
+      data:
+        title: "SimpliSafe: {{ state_label }}"
+        message: "{{ detail }}"
+        data:
+          url: "/lovelace"
+          tag: "simplisafe-status"
+  mode: single
+
+- id: 'simplisafe_error_alert'
+  alias: 'SimpliSafe Error & System Alert'
+  description: 'Notify on SimpliSafe system error notifications or integration disconnect'
+  trigger:
+    - platform: event
+      event_type: simplisafe_notification
+    - platform: state
+      entity_id: alarm_control_panel.alarm_control_panel
+      to: unavailable
+      for:
+        minutes: 2
+  action:
+    - variables:
+        err_msg: >-
+          {% if trigger.platform == 'event' %}
+            {{ trigger.event.data.get('message') or trigger.event.data.get('category') or 'SimpliSafe system notification' }}
+          {% else %}
+            SimpliSafe alarm panel is unavailable (connection/auth issue).
+          {% endif %}
+    - action: notify.mobile_app_pixel_10_pro_xl
+      data:
+        title: "SimpliSafe Alert / Error"
+        message: "{{ err_msg }}"
+        data:
+          clickAction: "/lovelace"
+          tag: "simplisafe-error"
+          notification_icon: "mdi:alert-circle"
+    - action: notify.mobile_app_stevens_ipad
+      data:
+        title: "SimpliSafe Alert / Error"
+        message: "{{ err_msg }}"
+        data:
+          url: "/lovelace"
+          tag: "simplisafe-error"
+  mode: queued
+

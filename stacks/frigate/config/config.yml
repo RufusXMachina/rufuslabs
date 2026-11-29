@@ -22,17 +22,10 @@ go2rtc:
   webrtc:
     listen: ":8558"
 
-model:
-  width: 300
-  height: 300
-
 detectors:
-  ov:
-    type: openvino
-    device: GPU
-
-ffmpeg:
-  hwaccel_args: preset-vaapi
+  cpu1:
+    type: cpu
+    num_threads: 4
 
 cameras:
   front_porch:
@@ -48,12 +41,33 @@ cameras:
       width: 1920
       height: 1080
       fps: 5
+    motion:
+      threshold: 20
+      contour_area: 10
+      mask:
+        wyze_logo:
+          coordinates: 0.0,0.90,0.16,0.90,0.16,1.0,0.0,1.0
+        timestamp:
+          coordinates: 0.70,0.90,1.0,0.90,1.0,1.0,0.70,1.0
     objects:
       track:
         - person
         - dog
         - cat
         - car
+      filters:
+        person:
+          min_score: 0.35
+          threshold: 0.50
+        dog:
+          min_score: 0.35
+          threshold: 0.50
+        cat:
+          min_score: 0.35
+          threshold: 0.50
+        car:
+          min_score: 0.45
+          threshold: 0.65
     record:
       enabled: true
       alerts:
@@ -65,7 +79,7 @@ cameras:
       continuous:
         days: 0
       motion:
-        days: 7
+        days: 0
     snapshots:
       enabled: true
       retain:

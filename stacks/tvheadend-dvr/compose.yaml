@@ -1,0 +1,30 @@
+services:
+  tvheadend-dvr:
+    image: python:3.12-slim
+    container_name: tvheadend-dvr
+    network_mode: host
+    working_dir: /app
+    command: python3 /app/app.py
+    env_file:
+      - .env
+    environment:
+      - TVH_URL=http://10.0.0.31:9981
+      - PORT=9985
+      - TZ=America/Los_Angeles
+    volumes:
+      - ./app.py:/app/app.py:ro
+      - ./index.html:/app/index.html:ro
+      - ./manifest.json:/app/manifest.json:ro
+      - ./sw.js:/app/sw.js:ro
+      - ./icon.svg:/app/icon.svg:ro
+      - ./icon-192.png:/app/icon-192.png:ro
+      - ./icon-512.png:/app/icon-512.png:ro
+      - ./data:/app/data
+      - /mnt/media/data/tv:/tv-library:ro
+      - /opt/stacks/tvheadend/config/postproc.log:/tvh-config/postproc.log:ro
+      - /opt/stacks/tvheadend/config/passwd:/tvh-passwd:ro
+      - /opt/stacks/tvheadend/scripts/export-plex-epg.py:/app/export-plex-epg.py:ro
+      - /opt/stacks/tvheadend/XMLTV:/tvh-xmltv
+      - /opt/stacks/tvheadend/config/epggrab:/tvh-epggrab
+      - /opt/stacks/plex-stack/config/plex/Library/Application Support/Plex Media Server/Plug-in Support/Databases:/plex-db:ro
+    restart: unless-stopped
