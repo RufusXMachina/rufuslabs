@@ -51,7 +51,7 @@ flowchart TD
             Maintainerr["Maintainerr (Library Rules)"]
             Cleanuparr["Cleanuparr (Torrent Cleanup)"]
             Byparr["Byparr (Solver Bypass)"]
-            Chaptarr["Chaptarr"]
+            Chaptarr["Chaptarr (Audiobooks & E-Books)"]
             Hecklarr["Hecklarr"]
 
             Sonarr & Radarr & Lidarr --> Prowlarr
@@ -169,7 +169,7 @@ Only active, currently deployed services are listed below:
 | | `maintainerr` | Rule-based automated media retention and disk cleanup |
 | | `cleanuparr` | Automated torrent cleanup and queue state management |
 | | `byparr` | Cloudflare / anti-bot challenge bypass proxy for indexers |
-| | `chaptarr` | Automated chapter marker extraction and media enhancement |
+| | `chaptarr` | Audiobook and eBook collection manager ([Chaptarr/chaptarr](https://github.com/Chaptarr/chaptarr)) |
 | | `hecklarr` | Live comedy and specialty media event automation |
 | **Downloaders & VPN** | `gluetun` | Secure WireGuard VPN client with built-in DNS leak protection & killswitch |
 | | `qbittorrent` | General BitTorrent downloader isolated through Gluetun VPN |
