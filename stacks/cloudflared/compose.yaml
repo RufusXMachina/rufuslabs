@@ -1,0 +1,21 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARED_TUNNEL_TOKEN:?set in .env}
+    command: tunnel --no-autoupdate run
+    networks:
+      - media_network
+      - litellm_edge
+
+networks:
+  media_network:
+    external: true
+  litellm_edge:
+    external: true
+    name: litellm_edge

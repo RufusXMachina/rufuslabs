@@ -6,105 +6,112 @@ services:
       - NET_ADMIN
     devices:
       - /dev/net/tun:/dev/net/tun
+    env_file:
+      - /opt/stacks/common.env
     environment:
       - VPN_SERVICE_PROVIDER=custom
       - VPN_TYPE=wireguard
-      - WIREGUARD_PRIVATE_KEY=[REDACTED]
-      - WIREGUARD_ADDRESSES=[REDACTED]
-      - WIREGUARD_PUBLIC_KEY=[REDACTED]
-      - VPN_ENDPOINT_IP=[REDACTED]
-      - VPN_ENDPOINT_PORT=[REDACTED]
-      - WIREGUARD_MTU=1390
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+      - WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES}
+      - WIREGUARD_PUBLIC_KEY=${WIREGUARD_PUBLIC_KEY}
+      - WIREGUARD_ENDPOINT_IP=${WIREGUARD_ENDPOINT_IP}
+      - WIREGUARD_ENDPOINT_PORT=${WIREGUARD_ENDPOINT_PORT}
+      - WIREGUARD_MTU=${WIREGUARD_MTU}
       - HTTPPROXY=on
-      - TZ=America/Los_Angeles
-      - FIREWALL_OUTBOUND_SUBNETS=[REDACTED]
+      - TZ=${TZ}
+      - DNS_ADDRESS=1.1.1.1
+      - FIREWALL_OUTBOUND_SUBNETS=172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,100.64.0.0/10
       - FIREWALL_INPUT_PORTS=8080,8191,9696,8888,6246,8081,6882,8084,3000,32400,22
+      - FIREWALL_VPN_INPUT_PORTS=62500,62501
     ports:
       - 8080:8080
       - 9999:8081
       - 8191:8191
-      - 9696:9696
       - 8888:8888
-      - 6246:6246
       - 6881:6881
       - 6881:6881/udp
       - 6882:6882
       - 6882:6882/udp
+      - 5030:5030
     networks:
       - media_network
     restart: unless-stopped
-
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
       interval: 1m
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  drive-wait:
+    image: alpine
+    container_name: drive-wait
+    command: sleep 30
+    networks:
+      - media_network
+
   qbittorrent:
     image: ghcr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
     network_mode: service:gluetun
+    env_file:
+      - /opt/stacks/common.env
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
       - WEBUI_PORT=8080
     volumes:
       - ./config/qbittorrent:/config
-      - /mnt/media/data/media/Downloads:/data/downloads
-      - /mnt/media/data/media/Movies:/data/movies
-      - /mnt/media/data/media/Comedy:/data/comedy
+      - /mnt/media/data:/data
     restart: unless-stopped
+    depends_on:
+      drive-wait:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/"]
       interval: 1m
       timeout: 10s
       retries: 3
       start_period: 40s
+
   qbittorrent-private:
     image: ghcr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent-private
     network_mode: service:gluetun
+    env_file:
+      - /opt/stacks/common.env
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Los_Angeles
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
       - WEBUI_PORT=8081
     volumes:
       - ./config/qbit-private:/config
-      - /mnt/media/data/media/Downloads:/data/downloads
-      - /mnt/media/data/media/Movies:/data/movies
-      - /mnt/media/data/media/Comedy:/data/comedy
+      - /mnt/media/data:/data
     restart: unless-stopped
+    depends_on:
+      drive-wait:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8081/"]
       interval: 1m
       timeout: 10s
       retries: 3
       start_period: 40s
-  prowlarr:
-    image: ghcr.io/linuxserver/prowlarr:latest
-    container_name: prowlarr
-    network_mode: service:gluetun
-    volumes:
-      - ./config/prowlarr:/config
-    restart: unless-stopped
+
   byparr:
     image: ghcr.io/thephaseless/byparr:latest
     container_name: byparr
     network_mode: service:gluetun
+    env_file:
+      - /opt/stacks/common.env
     environment:
-      - TZ=America/Los_Angeles
+      - TZ=${TZ}
       - PORT=8191
+      - HOST=0.0.0.0
     restart: unless-stopped
-  maintainerr:
-    image: ghcr.io/maintainerr/maintainerr:latest
-    container_name: maintainerr
-    network_mode: service:gluetun
-    user: 1000:1000
-    volumes:
-      - ./config/maintainerr:/opt/data
-    restart: unless-stopped
+
 networks:
   media_network:
     external: true

@@ -1,0 +1,22 @@
+services:
+  maintainerr:
+    image: ghcr.io/maintainerr/maintainerr:latest
+    container_name: maintainerr
+    networks:
+      - media_network
+    ports:
+      - "6246:6246"
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Los_Angeles}
+    volumes:
+      - ./config:/opt/data
+      - /mnt/media/data:/data
+    restart: unless-stopped
+
+networks:
+  media_network:
+    external: true

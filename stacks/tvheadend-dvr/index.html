@@ -4,580 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tvheadend DVR Scheduler</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="apple-touch-icon" href="/icon-192.png" />
-  <meta name="theme-color" content="#0d1218" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="theme-color" content="#080c12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <style>
-    :root {
-      --bg: #0d1218;
-      --surface: #161e27;
-      --surface2: #1f2a36;
-      --cell: #1a2430;
-      --cell-hover: #253445;
-      --cell-live: #1e2d3f;
-      --border: #2c3a47;
-      --text: #eef2f6;
-      --muted: #8b9bb0;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --red: #ef4444;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --ch-width: 268px;
-    }
-    @media (max-width: 640px) {
-      :root { --ch-width: 180px; }
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 30px;
-    }
-    header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 22px;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-    }
-    .header-top {
-      max-width: 100%;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .brand {
-      font-size: 18px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .dot {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: var(--red); display: inline-block;
-      box-shadow: 0 0 8px var(--red);
-    }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    select, input, button {
-      font-family: inherit;
-      font-size: 13px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      color: var(--text);
-      padding: 7px 11px;
-      outline: none;
-    }
-    input:focus, select:focus { border-color: var(--accent); }
-    button {
-      cursor: pointer;
-      font-weight: 600;
-      transition: background 0.15s, opacity 0.15s, border-color 0.15s;
-    }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.primary:hover { background: var(--accent-hover); }
-    button.rec { background: #b91c1c; border-color: #dc2626; color: #fff; }
-    button.rec:hover { background: #dc2626; }
-    button.ghost { background: transparent; }
-    button.ghost:hover { background: var(--surface2); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .status-strip {
-      max-width: 100%;
-      margin: 8px auto 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .stat-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 3px 10px;
-      white-space: nowrap;
-    }
-    .stat-pill.is-busy { border-color: var(--red); color: #fca5a5; }
-    .stat-pill.is-warn { border-color: var(--amber); color: var(--amber); cursor: pointer; }
-    .stat-pill.is-ok { border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
-
-    .tabs {
-      max-width: 100%;
-      margin: 8px auto 0;
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-    }
-    .tab {
-      padding: 7px 14px;
-      border-radius: 8px;
-      background: transparent;
-      border: 1px solid transparent;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .tab.active {
-      background: var(--surface2);
-      border-color: var(--border);
-      color: var(--text);
-    }
-    main {
-      max-width: 100%;
-      margin: 14px auto 0;
-      padding: 0 22px;
-    }
-    @media (max-width: 640px) { main { padding: 0 10px; } header { padding: 10px 12px; } }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 8px;
-      align-items: center;
-    }
-    .toolbar input[type="search"] { flex: 1; min-width: 200px; }
-
-    .filter-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-      align-items: center;
-    }
-    .pill-btn {
-      font-size: 12px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-    .pill-btn:hover { color: var(--text); border-color: var(--accent); }
-    .pill-btn.active {
-      background: rgba(59, 130, 246, 0.18);
-      border-color: var(--accent);
-      color: #93c5fd;
-    }
-
-    /* Program Guide / Grid */
-    .epg-shell {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface);
-      overflow: auto;
-      max-height: calc(100vh - 215px);
-      min-height: 460px;
-      position: relative;
-    }
-    .epg-canvas {
-      position: relative;
-      min-width: max-content;
-    }
-    .epg-time-row {
-      display: flex;
-      position: sticky;
-      top: 0;
-      z-index: 15;
-      background: var(--surface2);
-      border-bottom: 1px solid var(--border);
-      height: 42px;
-    }
-    .epg-corner {
-      position: sticky;
-      left: 0;
-      z-index: 20;
-      width: var(--ch-width);
-      min-width: var(--ch-width);
-      background: var(--surface2);
-      border-right: 1px solid var(--border);
-      padding: 11px 12px;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .epg-times {
-      position: relative;
-      height: 42px;
-    }
-    .epg-slot-label {
-      position: absolute;
-      top: 0;
-      height: 42px;
-      border-left: 1px solid var(--border);
-      padding: 11px 10px;
-      font-size: 13px;
-      font-weight: 700;
-      color: #cbd5e1;
-      white-space: nowrap;
-    }
-    .epg-row {
-      display: flex;
-      border-bottom: 1px solid var(--border);
-      height: 94px;
-    }
-    .epg-row:last-child { border-bottom: none; }
-    .epg-ch {
-      position: sticky;
-      left: 0;
-      z-index: 10;
-      width: var(--ch-width);
-      min-width: var(--ch-width);
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .star-btn {
-      border: none;
-      background: transparent;
-      padding: 2px 4px;
-      font-size: 17px;
-      line-height: 1;
-      color: var(--muted);
-      flex-shrink: 0;
-      border-radius: 4px;
-    }
-    .star-btn:hover { background: var(--surface2); color: var(--amber); }
-    .star-btn.is-fav { color: var(--amber); }
-    .epg-ch img {
-      width: 56px;
-      height: 56px;
-      object-fit: contain;
-      padding: 4px;
-      border-radius: 9px;
-      background: #0b111a;
-      border: 1px solid rgba(255,255,255,0.1);
-      flex-shrink: 0;
-    }
-    @media (max-width: 640px) {
-      .epg-ch img { width: 42px; height: 42px; }
-    }
-    .epg-ch-meta {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .epg-ch-num {
-      font-size: 15px;
-      font-weight: 800;
-      line-height: 1.1;
-      color: #60a5fa;
-    }
-    .epg-ch-name {
-      font-size: 16.5px;
-      font-weight: 700;
-      line-height: 1.2;
-      color: #f8fafc;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    @media (max-width: 640px) {
-      .epg-ch-num { font-size: 13px; }
-      .epg-ch-name { font-size: 14px; }
-    }
-    .epg-track {
-      position: relative;
-      height: 94px;
-      background: repeating-linear-gradient(
-        to right,
-        transparent,
-        transparent 179px,
-        rgba(44, 58, 71, 0.4) 179px,
-        rgba(44, 58, 71, 0.4) 180px
-      );
-    }
-    .epg-prog {
-      position: absolute;
-      top: 5px;
-      height: 84px;
-      background: var(--cell);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 11px;
-      cursor: pointer;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      transition: background 0.12s, border-color 0.12s;
-    }
-    .epg-prog:hover {
-      background: var(--cell-hover);
-      border-color: var(--accent);
-      z-index: 4;
-    }
-    .epg-prog.is-live {
-      background: var(--cell-live);
-      border-left: 3px solid var(--accent);
-    }
-    .epg-prog.is-rec {
-      border-color: var(--red);
-      box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.4);
-    }
-    .epg-prog.is-dim {
-      opacity: 0.22;
-    }
-    .epg-prog.is-match {
-      border-color: var(--amber);
-      background: rgba(245, 158, 11, 0.16);
-    }
-    .epg-prog-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: #f8fafc;
-      line-height: 1.25;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .new-tag {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: rgba(34, 197, 94, 0.2);
-      color: #86efac;
-      border: 1px solid rgba(34, 197, 94, 0.4);
-      flex-shrink: 0;
-    }
-    .epg-prog-sub {
-      font-size: 12.5px;
-      color: #cbd5e1;
-      line-height: 1.3;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-top: 4px;
-    }
-    .rec-pill {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--red);
-      flex-shrink: 0;
-    }
-    .now-line {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 2px;
-      background: var(--red);
-      z-index: 12;
-      pointer-events: none;
-      box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
-    }
-
-    /* Search quick-results strip */
-    .search-strip {
-      margin-bottom: 12px;
-      background: var(--surface);
-      border: 1px solid var(--amber);
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: none;
-    }
-    .search-strip-head {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--amber);
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .search-chips {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
-    .search-chip {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      min-width: 210px;
-      max-width: 260px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .search-chip:hover { border-color: var(--accent); }
-
-    /* Cards for Scheduled / Recordings / Series */
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
-      gap: 12px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .card.is-conflict {
-      border-color: var(--red);
-      box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.35);
-    }
-    .card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .ch-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--accent);
-      background: rgba(59, 130, 246, 0.12);
-      padding: 3px 8px;
-      border-radius: 6px;
-    }
-    .status-badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      text-transform: uppercase;
-    }
-    .status-scheduled { background: rgba(245, 158, 11, 0.15); color: var(--amber); }
-    .status-recording { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
-    .status-completed { background: rgba(34, 197, 94, 0.15); color: var(--green); }
-    .status-muted { background: rgba(139, 155, 176, 0.15); color: var(--muted); }
-    .title { font-size: 16px; font-weight: 700; margin: 4px 0 2px; }
-    .sub { font-size: 13px; color: var(--muted); }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-top: 6px;
-      border-top: 1px solid var(--border);
-      align-items: center;
-    }
-    .actions button, .actions a {
-      font-size: 13px;
-      padding: 6px 10px;
-      text-decoration: none;
-    }
-
-    .postproc-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
-    }
-    .postproc-box summary {
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .log-pre {
-      margin: 10px 0 0;
-      padding: 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: #cbd5e1;
-      max-height: 220px;
-      overflow: auto;
-      white-space: pre-wrap;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #1e293b;
-      border: 1px solid var(--accent);
-      color: #fff;
-      padding: 12px 16px;
-      border-radius: 10px;
-      font-size: 14px;
-      z-index: 60;
-      display: none;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    }
-    dialog {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-      width: min(500px, 94vw);
-    }
-    dialog.wide { width: min(860px, 96vw); }
-    dialog::backdrop { background: rgba(0,0,0,0.72); }
-    .form-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
-    .form-row label { font-size: 13px; color: var(--muted); }
-    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .empty { color: var(--muted); padding: 30px; text-align: center; background: var(--surface); border-radius: 12px; border: 1px dashed var(--border); }
-    .login-wrap {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .login-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 26px;
-      width: min(380px, 95vw);
-      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
-    }
-    .login-err { color: #fca5a5; font-size: 13px; margin-bottom: 10px; display: none; }
-  </style>
+  <link rel="stylesheet" href="static/style.css" />
 </head>
 <body>
   <div id="loginView" class="login-wrap" style="display:none">
     <form class="login-box" onsubmit="doLogin(event)">
-      <div class="brand" style="margin-bottom:18px"><span class="dot"></span> Tvheadend DVR</div>
+      <div class="brand" style="margin-bottom:20px;font-size:20px">
+        <svg class="brand-icon" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="15" fill="#17202e" stroke="#3b82f6" stroke-width="2.5"/><path d="M22 13L32 21L42 13" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="21" width="40" height="28" rx="6" fill="#0b111a" stroke="#38bdf8" stroke-width="2.5"/><circle cx="24" cy="35" r="6" fill="#ef4444"/><rect x="34" y="30" width="12" height="3.5" rx="1.75" fill="#e2e8f0"/><rect x="34" y="37" width="9" height="3.5" rx="1.75" fill="#60a5fa"/></svg>
+        <span class="brand-text">Tvheadend DVR</span>
+      </div>
       <div id="loginErr" class="login-err"></div>
       <div class="form-row">
         <label>Username</label>
@@ -587,32 +28,45 @@
         <label>Password</label>
         <input id="lPass" type="password" autocomplete="current-password" required />
       </div>
-      <button class="primary" type="submit" style="width:100%;margin-top:6px;padding:10px">Sign In</button>
+      <button class="primary" type="submit" style="width:100%;margin-top:8px;padding:10px">Sign In</button>
     </form>
   </div>
 
   <div id="appView" style="display:none">
     <header>
       <div class="header-top">
-        <div class="brand"><span class="dot"></span> Tvheadend DVR</div>
+        <div class="nav-left">
+          <div class="brand">
+            <svg class="brand-icon" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="15" fill="#17202e" stroke="#3b82f6" stroke-width="2.5"/><path d="M22 13L32 21L42 13" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="21" width="40" height="28" rx="6" fill="#0b111a" stroke="#38bdf8" stroke-width="2.5"/><circle cx="24" cy="35" r="6" fill="#ef4444"/><rect x="34" y="30" width="12" height="3.5" rx="1.75" fill="#e2e8f0"/><rect x="34" y="37" width="9" height="3.5" rx="1.75" fill="#60a5fa"/></svg>
+            <span class="brand-text">Tvheadend DVR</span>
+          </div>
+          <div class="tabs">
+            <button class="tab active" data-tab="guide" onclick="switchTab('guide')">Program Guide</button>
+            <button class="tab" data-tab="upcoming" onclick="switchTab('upcoming')">Scheduled (<span id="cnt-upcoming">0</span>)</button>
+            <button class="tab" data-tab="finished" onclick="switchTab('finished')">Recordings (<span id="cnt-finished">0</span>)</button>
+            <button class="tab" data-tab="autorec" onclick="switchTab('autorec')">Series Rules (<span id="cnt-autorec">0</span>)</button>
+          </div>
+        </div>
         <div class="controls">
-          <label style="font-size:12px;color:var(--muted)">Profile:</label>
-          <select id="dvrProfile"></select>
-          <button id="syncGuideBtn" class="ghost" onclick="syncPlexGuide()" title="Export latest Plex EPG and push into Tvheadend">&#x21bb; Sync Plex Guide</button>
+          <select id="dvrProfile" title="Recording Profile"></select>
+          <button id="syncGuideBtn" class="ghost" style="display:none" onclick="syncGuideNow()" title="Sync EPG from configured media server">&#x21bb; Sync Guide</button>
           <button class="primary" onclick="openManualModal()">+ Manual Timer</button>
-          <button class="ghost" onclick="doLogout()">Sign Out</button>
+          <button class="subtle" onclick="openSettingsModal()" title="Display, Favorites & Recording Defaults">&#9881; Settings</button>
+          <button id="logoutBtn" class="subtle" onclick="doLogout()">Sign Out</button>
         </div>
       </div>
       <div id="statusStrip" class="status-strip">
-        <span id="statTuners" class="stat-pill">Tuners: loading...</span>
+        <span id="statTuners" class="stat-pill"><span class="stat-dot"></span> Tuners: loading...</span>
         <span id="statDisk" class="stat-pill">Drive: --</span>
+        <span id="statSync" class="stat-pill" style="display:none"></span>
         <span id="statConflicts" class="stat-pill" style="display:none" onclick="switchTab('upcoming')"></span>
-      </div>
-      <div class="tabs">
-        <button class="tab active" data-tab="guide" onclick="switchTab('guide')">Program Guide</button>
-        <button class="tab" data-tab="upcoming" onclick="switchTab('upcoming')">Scheduled (<span id="cnt-upcoming">0</span>)</button>
-        <button class="tab" data-tab="finished" onclick="switchTab('finished')">Recordings (<span id="cnt-finished">0</span>)</button>
-        <button class="tab" data-tab="autorec" onclick="switchTab('autorec')">Series Rules (<span id="cnt-autorec">0</span>)</button>
+        <div class="filter-pills" id="guidePills" style="margin-left:auto">
+          <button class="pill-btn active" data-cat="all" onclick="setCatFilter('all')">All Shows</button>
+          <button class="pill-btn" data-cat="new" onclick="setCatFilter('new')">New</button>
+          <button class="pill-btn" data-cat="movies" onclick="setCatFilter('movies')">Movies</button>
+          <button class="pill-btn" data-cat="sports" onclick="setCatFilter('sports')">Sports</button>
+          <button class="pill-btn" data-cat="news" onclick="setCatFilter('news')">News</button>
+        </div>
       </div>
     </header>
 
@@ -624,22 +78,15 @@
           <button class="ghost" onclick="scrollHours(-3)">&laquo; -3h</button>
           <button class="ghost" onclick="scrollHours(3)">+3h &raquo;</button>
           <select id="dayJump" onchange="selectDay(parseInt(this.value, 10))" style="width:auto;min-width:124px" title="Jump to day"></select>
-          <button class="ghost" onclick="jumpTonight()">7p</button>
+          <button id="primeBtn" class="ghost" onclick="jumpTonight()">7p</button>
           <select id="channelFilter" onchange="renderGuide()" title="Channel filter">
+            <option value="fav_guide">Favorites with Guide</option>
             <option value="fav">Favorites Only</option>
             <option value="guide" selected>All with Guide</option>
             <option value="all">All Channels</option>
           </select>
+          <select id="tagFilter" onchange="renderGuide()" style="display:none" title="Tvheadend Channel Tag"></select>
           <button class="ghost" onclick="loadAll()">Refresh</button>
-        </div>
-
-        <div class="filter-pills">
-          <span style="font-size:12px;color:var(--muted);margin-right:2px">Filter:</span>
-          <button class="pill-btn active" data-cat="all" onclick="setCatFilter('all')">All Shows</button>
-          <button class="pill-btn" data-cat="new" onclick="setCatFilter('new')">New Episodes</button>
-          <button class="pill-btn" data-cat="movies" onclick="setCatFilter('movies')">Movies</button>
-          <button class="pill-btn" data-cat="sports" onclick="setCatFilter('sports')">Sports</button>
-          <button class="pill-btn" data-cat="news" onclick="setCatFilter('news')">News</button>
         </div>
 
         <div id="searchStrip" class="search-strip">
@@ -650,6 +97,7 @@
           <div id="searchChips" class="search-chips"></div>
         </div>
 
+        <div id="guideNotice" style="display:none;margin-bottom:10px;padding:10px 14px;border-radius:10px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px"></div>
         <div id="epgShell" class="epg-shell"></div>
       </section>
 
@@ -660,7 +108,7 @@
       <section id="tab-finished" style="display:none">
         <details id="postprocDetails" class="postproc-box">
           <summary>
-            <span>Post-Processing Status (MKV Remux + Comskip Chapters + Plex)</span>
+            <span>Post-Processing Status (MKV Remux + Comskip Chapters + Library Refresh)</span>
             <span id="postprocBadge" class="status-badge status-muted">Checking...</span>
           </summary>
           <div id="postprocJobs" style="margin-top:10px;display:flex;flex-direction:column;gap:6px"></div>
@@ -684,27 +132,32 @@
         <span id="pStatus" class="status-badge" style="display:none"></span>
       </div>
     </div>
-    <h3 id="pTitle" style="margin:6px 0 4px"></h3>
+    <h3 id="pTitle" style="margin:6px 0 4px;font-size:19px"></h3>
     <div id="pSub" class="sub"></div>
     <div id="pTime" class="sub" style="margin-top:4px;color:var(--text)"></div>
-    <p id="pDesc" style="font-size:13px;line-height:1.45;color:#c2cdd9;margin:12px 0"></p>
+    <p id="pDesc" style="font-size:13.5px;line-height:1.5;color:#cbd5e1;margin:12px 0"></p>
 
-    <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px">
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px">
       <div class="form-grid-2">
         <div class="form-row" style="margin-bottom:8px">
           <label>Start Early (min)</label>
           <select id="pPadStart">
-            <option value="0">Default (2m)</option>
+            <option value="0">Default (0m extra)</option>
+            <option value="1">1 min</option>
+            <option value="2">2 min</option>
             <option value="3">3 min</option>
             <option value="5">5 min</option>
+            <option value="10">10 min</option>
             <option value="15">15 min</option>
           </select>
         </div>
         <div class="form-row" style="margin-bottom:8px">
           <label>End Late (min)</label>
           <select id="pPadStop">
-            <option value="0">Default (2m)</option>
+            <option value="0">Default (0m extra)</option>
+            <option value="2">2 min</option>
             <option value="5">5 min</option>
+            <option value="10">10 min</option>
             <option value="15">15 min</option>
             <option value="30">30 min (Sports)</option>
             <option value="60">60 min</option>
@@ -720,7 +173,29 @@
       </div>
     </div>
 
-    <div id="pActions" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px"></div>
+    <div id="pActions" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px"></div>
+  </dialog>
+
+  <!-- Live Channel Stream / M3U Modal -->
+  <dialog id="channelModal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <span id="chModalBadge" class="ch-badge"></span>
+      <button class="subtle" onclick="document.getElementById('channelModal').close()">Close</button>
+    </div>
+    <h3 id="chModalTitle" style="margin:4px 0 6px;font-size:19px"></h3>
+    <div id="chModalNow" class="sub" style="margin-bottom:14px"></div>
+    <div class="form-row">
+      <label>Browser Stream Profile (transcoding required for ATSC MPEG-2 in browser)</label>
+      <select id="chStreamProfile">
+        <option value="webtv-h264-vorbis-mp4">webtv-h264-vorbis-mp4</option>
+        <option value="webtv-vp8-vorbis-webm">webtv-vp8-vorbis-webm</option>
+        <option value="pass">pass (Raw stream)</option>
+      </select>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px">
+      <a id="chM3uLink" class="ghost" style="border:1px solid var(--border);border-radius:8px;padding:7px 12px;color:var(--text);text-decoration:none;font-size:13px;font-weight:600" href="#">&#8681; Download .m3u (VLC / IINA)</a>
+      <button id="chPlayBtn" class="primary">&#9654; Watch in Browser</button>
+    </div>
   </dialog>
 
   <!-- Manual Timer Modal -->
@@ -804,907 +279,99 @@
     </div>
   </dialog>
 
+  <!-- Settings & Bulk Favorites Modal -->
+  <dialog id="settingsModal">
+    <h3 style="margin-top:0">Display & DVR Settings</h3>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>Time Format</label>
+        <select id="sTimeFormat">
+          <option value="auto">Server Default</option>
+          <option value="12h">12-Hour (AM/PM)</option>
+          <option value="24h">24-Hour</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Prime Time Shortcut</label>
+        <select id="sPrimeHour">
+          <option value="18">6:00 PM / 18:00</option>
+          <option value="19">7:00 PM / 19:00</option>
+          <option value="20">8:00 PM / 20:00</option>
+          <option value="21">9:00 PM / 21:00</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>Guide Density</label>
+        <select id="sDensity">
+          <option value="comfortable">Comfortable (Larger)</option>
+          <option value="compact">Compact (More rows)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Default Channel View</label>
+        <select id="sDefaultFilter">
+          <option value="guide">All with Guide</option>
+          <option value="fav_guide">Favorites with Guide</option>
+          <option value="fav">Favorites Only</option>
+          <option value="all">All Channels</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>Default Start Early (min)</label>
+        <input id="sPadStart" type="number" min="0" max="120" value="0" />
+      </div>
+      <div class="form-row">
+        <label>Default End Late (min)</label>
+        <input id="sPadStop" type="number" min="0" max="180" value="0" />
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row">
+        <label>Default DVR Profile</label>
+        <select id="sDvrConfig"></select>
+      </div>
+      <div class="form-row">
+        <label>Default Series Mode</label>
+        <select id="sSeriesBtype">
+          <option value="1">New episodes only</option>
+          <option value="0">All episodes</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row" style="margin-top:6px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <label>Favorite Channels (<span id="sFavCount">0</span> selected)</label>
+        <div style="display:flex;gap:6px">
+          <input id="sFavSearch" type="search" placeholder="Filter channels..." style="padding:4px 8px;font-size:12px;width:130px" oninput="renderSettingsFavList()" />
+          <button type="button" class="ghost" style="padding:4px 8px;font-size:12px" onclick="bulkFavs(true)">Select Visible</button>
+          <button type="button" class="ghost" style="padding:4px 8px;font-size:12px" onclick="bulkFavs(false)">Clear Visible</button>
+        </div>
+      </div>
+      <div id="sFavList" class="fav-list"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="ghost" onclick="document.getElementById('settingsModal').close()">Cancel</button>
+      <button class="primary" onclick="saveSettings()">Save Settings</button>
+    </div>
+  </dialog>
+
   <!-- Video Player Modal -->
   <dialog id="playerModal" class="wide">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
       <h3 id="playerTitle" style="margin:0;font-size:16px">Playback</h3>
-      <button class="ghost" onclick="closePlayer()">Close</button>
+      <button class="subtle" onclick="closePlayer()">Close</button>
     </div>
     <video id="playerVideo" controls playsinline style="width:100%;max-height:70vh;background:#000;border-radius:10px"></video>
   </dialog>
 
   <div id="toast" class="toast"></div>
 
-  <script>
-    const PX_PER_MIN = 6;
-    let epgEvents = [];
-    let channels = [];
-    let dvrConfigs = [];
-    let upcoming = [];
-    let finished = [];
-    let autorecs = [];
-    let favoriteSet = new Set();
-    let statusData = { tuner_count: 4, tuners: [], subscriptions: [], disk: {}, postproc: { jobs: [], tail: '' } };
-    let gridStartSec = 0;
-    let gridEndSec = 0;
-    let selectedDayOffset = 0;
-    let catFilter = 'all';
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(window._tt);
-      window._tt = setTimeout(() => el.style.display = 'none', 3600);
-    }
-
-    function fmtTime(unixSec) {
-      if (!unixSec) return '';
-      const d = new Date(unixSec * 1000);
-      return d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    }
-
-    function fmtShortTime(unixSec) {
-      if (!unixSec) return '';
-      const d = new Date(unixSec * 1000);
-      return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    }
-
-    function fmtSlotLabel(unixSec) {
-      const d = new Date(unixSec * 1000);
-      const mins = d.getMinutes();
-      const hr = d.getHours();
-      if (hr === 0 && mins === 0) {
-        return d.toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' 12a';
-      }
-      return d.toLocaleTimeString([], { hour: 'numeric', minute: mins ? '2-digit' : undefined });
-    }
-
-    function fmtSize(bytes) {
-      if (!bytes) return '';
-      const gb = bytes / (1024 * 1024 * 1024);
-      return gb >= 1 ? gb.toFixed(2) + ' GB' : (bytes / (1024 * 1024)).toFixed(0) + ' MB';
-    }
-
-    function esc(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-
-    function isMovieEvent(ev) {
-      if (ev.copyright_year && !ev.seasonNumber && !ev.episodeNumber) return true;
-      if (ev.channelNumber === '13.3') return true;
-      return Array.isArray(ev.genre) && ev.genre.some(g => (g & 0xF0) === 16) && !ev.episodeOnscreen && !ev.seasonNumber;
-    }
-
-    function isSportsEvent(ev) {
-      if (Array.isArray(ev.genre) && ev.genre.some(g => (g & 0xF0) === 64)) return true;
-      return /\b(NFL|NBA|NHL|MLB|PGA|NCAA|UFC|WWE|MLS|WNBA|Football|Basketball|Baseball|Hockey|Soccer|Golf|Tennis|NASCAR|Formula 1|Boxing)\b/i.test(`${ev.title || ''} ${ev.subtitle || ''}`);
-    }
-
-    function isNewsEvent(ev) {
-      if (Array.isArray(ev.genre) && ev.genre.some(g => (g & 0xF0) === 32)) return true;
-      return /\b(News|Today|Dateline|60 Minutes|Meet the Press|Face the Nation|Nightline|World News|20\/20|PBS News)\b/i.test(ev.title || '');
-    }
-
-    function matchesCategoryFilter(ev) {
-      if (catFilter === 'all') return true;
-      if (catFilter === 'new') return !ev.repeat;
-      if (catFilter === 'movies') return isMovieEvent(ev);
-      if (catFilter === 'sports') return isSportsEvent(ev);
-      if (catFilter === 'news') return isNewsEvent(ev);
-      return true;
-    }
-
-    function setCatFilter(cat) {
-      catFilter = cat;
-      document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
-      renderGuide();
-    }
-
-    function showLogin() {
-      document.getElementById('appView').style.display = 'none';
-      document.getElementById('loginView').style.display = 'flex';
-      document.getElementById('lUser').focus();
-    }
-
-    function showApp() {
-      document.getElementById('loginView').style.display = 'none';
-      document.getElementById('appView').style.display = 'block';
-    }
-
-    function switchTab(name) {
-      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-      ['guide', 'upcoming', 'finished', 'autorec'].forEach(t => {
-        document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
-      });
-    }
-
-    async function api(url, method = 'GET', body = null) {
-      const opts = { method, headers: {} };
-      if (body !== null) {
-        opts.headers['Content-Type'] = 'application/json';
-        opts.body = JSON.stringify(body);
-      }
-      const res = await fetch(url, opts);
-      if (res.status === 401 && url !== '/api/login') {
-        showLogin();
-        throw new Error('Authentication required');
-      }
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Request failed');
-      return data;
-    }
-
-    async function doLogin(e) {
-      e.preventDefault();
-      const errEl = document.getElementById('loginErr');
-      errEl.style.display = 'none';
-      try {
-        await api('/api/login', 'POST', {
-          username: document.getElementById('lUser').value.trim(),
-          password: document.getElementById('lPass').value
-        });
-        document.getElementById('lPass').value = '';
-        showApp();
-        loadAll();
-      } catch (err) {
-        errEl.textContent = err.message;
-        errEl.style.display = 'block';
-      }
-    }
-
-    async function doLogout() {
-      try { await api('/api/logout', 'POST'); } catch (_) {}
-      showLogin();
-    }
-
-    async function toggleFavorite(uuid, ev) {
-      if (ev) ev.stopPropagation();
-      if (favoriteSet.has(uuid)) {
-        favoriteSet.delete(uuid);
-      } else {
-        favoriteSet.add(uuid);
-      }
-      renderGuide();
-      try {
-        await api('/api/prefs', 'POST', { favorites: Array.from(favoriteSet) });
-      } catch (e) {
-        toast('Could not save favorite: ' + e.message);
-      }
-    }
-
-    async function syncPlexGuide() {
-      const btn = document.getElementById('syncGuideBtn');
-      btn.disabled = true;
-      btn.textContent = 'Syncing...';
-      try {
-        const res = await api('/api/epg/sync', 'POST', {});
-        toast(res.output ? res.output.split('\n')[0] : 'Plex guide synced!');
-        await loadAll();
-      } catch (e) {
-        toast('Sync failed: ' + e.message);
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '&#x21bb; Sync Plex Guide';
-      }
-    }
-
-    function computeUpcomingConflicts() {
-      const tunerCount = statusData.tuner_count || 4;
-      const points = [];
-      upcoming.forEach(r => {
-        if (r.enabled === false) return;
-        const s = r.start_real || r.start || 0;
-        const e = r.stop_real || r.stop || 0;
-        if (e > s) {
-          points.push({ t: s, d: 1 });
-          points.push({ t: e, d: -1 });
-        }
-      });
-      points.sort((a, b) => a.t - b.t || a.d - b.d);
-
-      const conflicts = new Map();
-      upcoming.forEach(r => {
-        if (r.enabled === false) return;
-        const s = r.start_real || r.start || 0;
-        const e = r.stop_real || r.stop || 0;
-        let maxSim = 0;
-        let cur = 0;
-        for (const p of points) {
-          cur += p.d;
-          if (p.t >= s && p.t < e) {
-            if (cur > maxSim) maxSim = cur;
-          }
-        }
-        // Check overlap at interval start
-        let atStart = upcoming.filter(x => x.enabled !== false && (x.start_real || x.start) <= s && (x.stop_real || x.stop) > s).length;
-        maxSim = Math.max(maxSim, atStart);
-        if (maxSim > tunerCount) conflicts.set(r.uuid, maxSim);
-      });
-      return conflicts;
-    }
-
-    function renderStatusStrip(conflictsMap) {
-      const tunerCount = statusData.tuner_count || 4;
-      const activeTuners = (statusData.tuners || []).filter(t => (t.subs || 0) > 0).length;
-      const recNow = upcoming.filter(u => u.sched_status === 'recording').length;
-
-      const tEl = document.getElementById('statTuners');
-      tEl.className = 'stat-pill' + (activeTuners > 0 || recNow > 0 ? ' is-busy' : ' is-ok');
-      tEl.textContent = `Tuners: ${Math.max(activeTuners, recNow)}/${tunerCount} active` + (recNow ? ` (${recNow} recording)` : '');
-
-      const d = statusData.disk || {};
-      const dEl = document.getElementById('statDisk');
-      dEl.textContent = d.free_gb ? `TV Drive: ${d.free_gb} GB free (${100 - d.used_pct}% avail)` : 'TV Drive: --';
-
-      const cEl = document.getElementById('statConflicts');
-      if (conflictsMap.size > 0) {
-        cEl.style.display = 'inline-flex';
-        cEl.className = 'stat-pill is-warn';
-        cEl.textContent = `⚠ ${conflictsMap.size} Tuner Conflict(s)`;
-      } else {
-        cEl.style.display = 'none';
-      }
-    }
-
-    async function loadAll() {
-      try {
-        const [epgRes, chRes, cfgRes, upRes, finRes, autoRes, prefRes, stRes] = await Promise.all([
-          api('/api/epg?limit=15000'),
-          api('/api/channels'),
-          api('/api/dvr/configs'),
-          api('/api/dvr/upcoming'),
-          api('/api/dvr/finished'),
-          api('/api/dvr/autorec'),
-          api('/api/prefs').catch(() => ({ favorites: [] })),
-          api('/api/status').catch(() => ({ tuner_count: 4, tuners: [], subscriptions: [], disk: {}, postproc: { jobs: [], tail: '' } }))
-        ]);
-
-        epgEvents = (epgRes.entries || []).sort((a, b) => a.start - b.start);
-        channels = (chRes.entries || []).filter(c => c.enabled !== false).sort((a, b) => (parseFloat(a.number) || 9999) - (parseFloat(b.number) || 9999));
-        dvrConfigs = cfgRes.entries || [];
-        upcoming = upRes.entries || [];
-        finished = (finRes.entries || []).sort((a, b) => b.start - a.start);
-        autorecs = autoRes.entries || [];
-        favoriteSet = new Set(prefRes.favorites || []);
-        statusData = stRes || statusData;
-
-        const profSel = document.getElementById('dvrProfile');
-        const curProf = profSel.value;
-        profSel.innerHTML = dvrConfigs.map(c => `<option value="${esc(c.uuid)}">${esc(c.name || 'Default')}</option>`).join('');
-        if (curProf) profSel.value = curProf;
-
-        const chOpts = channels.map(c => `<option value="${esc(c.uuid)}">${esc(c.number || '')} ${esc(c.name)}</option>`).join('');
-        document.getElementById('mChannel').innerHTML = chOpts;
-        document.getElementById('arChannel').innerHTML = `<option value="">Any Channel</option>${chOpts}`;
-
-        const cfSel = document.getElementById('channelFilter');
-        cfSel.options[0].textContent = `Favorites (${favoriteSet.size})`;
-
-        document.getElementById('cnt-upcoming').textContent = upcoming.length;
-        document.getElementById('cnt-finished').textContent = finished.length;
-        document.getElementById('cnt-autorec').textContent = autorecs.length;
-
-        const conflictsMap = computeUpcomingConflicts();
-        renderStatusStrip(conflictsMap);
-        populateDaySelect();
-        renderGuide();
-        renderUpcoming(conflictsMap);
-        renderFinished();
-        renderAutorec();
-      } catch (e) {
-        if (e.message !== 'Authentication required') toast('Error loading Tvheadend: ' + e.message);
-      }
-    }
-
-    function renderGuide() {
-      const shell = document.getElementById('epgShell');
-      const prevLeft = shell.scrollLeft;
-      const now = Math.floor(Date.now() / 1000);
-      if (selectedDayOffset === 0) {
-        gridStartSec = Math.floor(now / 1800) * 1800 - 1800;
-      } else {
-        const d0 = new Date();
-        d0.setHours(0, 0, 0, 0);
-        d0.setDate(d0.getDate() + selectedDayOffset);
-        gridStartSec = Math.floor(d0.getTime() / 1000);
-      }
-      const maxStop = epgEvents.reduce((m, e) => Math.max(m, e.stop || 0), gridStartSec + 24 * 3600);
-      gridEndSec = Math.min(Math.ceil(maxStop / 1800) * 1800, gridStartSec + 48 * 3600);
-      if (gridEndSec <= gridStartSec) gridEndSec = gridStartSec + 24 * 3600;
-      const totalWidth = ((gridEndSec - gridStartSec) / 60) * PX_PER_MIN;
-
-      const q = document.getElementById('searchBox').value.trim().toLowerCase();
-      const chMode = document.getElementById('channelFilter').value;
-      const hasActiveFilter = Boolean(q) || catFilter !== 'all';
-
-      const byCh = new Map();
-      const byChAllTime = new Map();
-      for (const ev of epgEvents) {
-        if (!byChAllTime.has(ev.channelUuid)) byChAllTime.set(ev.channelUuid, true);
-        if (ev.stop <= gridStartSec || ev.start >= gridEndSec) continue;
-        if (!byCh.has(ev.channelUuid)) byCh.set(ev.channelUuid, []);
-        byCh.get(ev.channelUuid).push(ev);
-      }
-
-      const evMatches = ev => {
-        if (!matchesCategoryFilter(ev)) return false;
-        if (!q) return true;
-        const hay = `${ev.title || ''} ${ev.subtitle || ''} ${ev.description || ''} ${ev.channelName || ''} ${ev.channelNumber || ''}`.toLowerCase();
-        return hay.includes(q);
-      };
-
-      const strip = document.getElementById('searchStrip');
-      if (hasActiveFilter) {
-        const matches = epgEvents.filter(ev => {
-          if (ev.stop < now) return false;
-          if (chMode === 'fav' && !favoriteSet.has(ev.channelUuid)) return false;
-          return evMatches(ev);
-        });
-        strip.style.display = 'block';
-        document.getElementById('searchCount').textContent = `${matches.length} matching upcoming program(s)`;
-        document.getElementById('searchChips').innerHTML = matches.slice(0, 30).map(ev => `
-          <div class="search-chip" onclick="openProgramModal(${ev.eventId})">
-            <div style="font-size:11px;color:var(--accent);font-weight:700">${esc(ev.channelNumber || '')} ${esc(ev.channelName)} &bull; ${fmtTime(ev.start)}</div>
-            <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${!ev.repeat && ev.episodeOnscreen ? '<span class="new-tag" style="margin-right:4px">NEW</span>' : ''}${esc(ev.title)}</div>
-          </div>
-        `).join('') || '<div style="font-size:13px;color:var(--muted)">No upcoming matches.</div>';
-      } else {
-        strip.style.display = 'none';
-      }
-
-      const visibleChannels = channels.filter(c => {
-        const list = byCh.get(c.uuid) || [];
-        if (chMode === 'fav' && !favoriteSet.has(c.uuid)) return false;
-        if (chMode === 'guide' && list.length === 0 && !byChAllTime.has(c.uuid)) return false;
-        if (hasActiveFilter) {
-          const chMatch = q && `${c.number || ''} ${c.name || ''}`.toLowerCase().includes(q);
-          const evMatch = list.some(evMatches);
-          return chMatch || evMatch;
-        }
-        return true;
-      });
-
-      if (!visibleChannels.length) {
-        shell.innerHTML = '<div class="empty" style="margin:14px">No matching channels or programs in the guide.</div>';
-        return;
-      }
-
-      let timeLabelsHtml = '';
-      for (let t = gridStartSec; t < gridEndSec; t += 1800) {
-        const left = ((t - gridStartSec) / 60) * PX_PER_MIN;
-        timeLabelsHtml += `<div class="epg-slot-label" style="left:${left}px;width:${30 * PX_PER_MIN}px">${esc(fmtSlotLabel(t))}</div>`;
-      }
-      const nowLeft = ((now - gridStartSec) / 60) * PX_PER_MIN;
-
-      const rowsHtml = visibleChannels.map(c => {
-        const list = byCh.get(c.uuid) || [];
-        const isFav = favoriteSet.has(c.uuid);
-        const iconHtml = c.icon_public_url
-          ? `<img src="/tvh/${esc(c.icon_public_url)}" alt="${esc(c.name)}" onerror="this.remove()" />`
-          : '';
-
-        const blocksHtml = list.map(ev => {
-          const s = Math.max(ev.start, gridStartSec);
-          const e = Math.min(ev.stop, gridEndSec);
-          const left = ((s - gridStartSec) / 60) * PX_PER_MIN;
-          const width = Math.max(((e - s) / 60) * PX_PER_MIN - 2, 24);
-          const isLive = ev.start <= now && ev.stop >= now;
-          const isRec = ev.dvrState === 'scheduled' || ev.dvrState === 'recording';
-          const isNew = !ev.repeat && Boolean(ev.episodeOnscreen || ev.subtitle);
-          let matchCls = '';
-          if (hasActiveFilter) {
-            matchCls = evMatches(ev) ? ' is-match' : ' is-dim';
-          }
-          const epPart = ev.episodeOnscreen ? ` (${esc(ev.episodeOnscreen)})` : '';
-          return `
-            <div class="epg-prog${isLive ? ' is-live' : ''}${isRec ? ' is-rec' : ''}${matchCls}"
-                 style="left:${left}px;width:${width}px"
-                 onclick="openProgramModal(${ev.eventId})"
-                 title="${esc(ev.title)} (${fmtShortTime(ev.start)} - ${fmtShortTime(ev.stop)})">
-              <div class="epg-prog-title">
-                ${isRec ? '<span class="rec-pill" title="Scheduled/Recording"></span>' : ''}
-                ${isNew ? '<span class="new-tag">NEW</span>' : ''}
-                <span>${esc(ev.title)}</span>
-              </div>
-              <div class="epg-prog-sub">${fmtShortTime(ev.start)}–${fmtShortTime(ev.stop)}${epPart}${ev.subtitle ? ' &bull; ' + esc(ev.subtitle) : ''}</div>
-            </div>
-          `;
-        }).join('');
-
-        return `
-          <div class="epg-row">
-            <div class="epg-ch">
-              <button class="star-btn${isFav ? ' is-fav' : ''}" title="${isFav ? 'Remove from Favorites' : 'Add to Favorites'}" onclick="toggleFavorite('${esc(c.uuid)}', event)">${isFav ? '&#9733;' : '&#9734;'}</button>
-              ${iconHtml}
-              <div class="epg-ch-meta">
-                <span class="epg-ch-num">${esc(c.number || '')}</span>
-                <span class="epg-ch-name">${esc(c.name)}</span>
-              </div>
-            </div>
-            <div class="epg-track" style="width:${totalWidth}px">
-              ${blocksHtml}
-              ${nowLeft >= 0 && nowLeft <= totalWidth ? `<div class="now-line" style="left:${nowLeft}px"></div>` : ''}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      shell.innerHTML = `
-        <div class="epg-canvas">
-          <div class="epg-time-row">
-            <div class="epg-corner">Channel</div>
-            <div class="epg-times" style="width:${totalWidth}px">
-              ${timeLabelsHtml}
-              ${nowLeft >= 0 && nowLeft <= totalWidth ? `<div class="now-line" style="left:${nowLeft}px"></div>` : ''}
-            </div>
-          </div>
-          ${rowsHtml}
-        </div>
-      `;
-
-      if (prevLeft > 0) {
-        shell.scrollLeft = prevLeft;
-      } else if (selectedDayOffset === 0) {
-        jumpToTime(0);
-      } else {
-        shell.scrollLeft = Math.max(0, 7 * 60 * PX_PER_MIN);
-      }
-    }
-
-    function populateDaySelect() {
-      const sel = document.getElementById('dayJump');
-      if (!sel) return;
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const maxStop = epgEvents.reduce((m, e) => Math.max(m, e.stop || 0), Math.floor(Date.now() / 1000));
-      const maxDays = Math.min(14, Math.max(1, Math.ceil((maxStop - Math.floor(today.getTime() / 1000)) / 86400)));
-      let opts = '';
-      for (let i = 0; i < maxDays; i++) {
-        const d = new Date(today.getTime());
-        d.setDate(today.getDate() + i);
-        const label = i === 0
-          ? 'Today'
-          : i === 1
-            ? 'Tomorrow'
-            : d.toLocaleDateString([], { weekday: 'short', month: 'numeric', day: 'numeric' });
-        opts += `<option value="${i}"${i === selectedDayOffset ? ' selected' : ''}>${esc(label)}</option>`;
-      }
-      sel.innerHTML = opts;
-    }
-
-    function selectDay(dayOffset) {
-      selectedDayOffset = Number.isFinite(dayOffset) ? dayOffset : 0;
-      const shell = document.getElementById('epgShell');
-      if (shell) shell.scrollLeft = 0;
-      renderGuide();
-    }
-
-    function jumpToTime(offsetHours) {
-      if (selectedDayOffset !== 0) {
-        selectedDayOffset = 0;
-        const sel = document.getElementById('dayJump');
-        if (sel) sel.value = '0';
-        const shell = document.getElementById('epgShell');
-        if (shell) shell.scrollLeft = 0;
-        renderGuide();
-        return;
-      }
-      const shell = document.getElementById('epgShell');
-      const now = Math.floor(Date.now() / 1000) + offsetHours * 3600;
-      const targetLeft = Math.max(0, ((now - gridStartSec) / 60) * PX_PER_MIN - 60);
-      shell.scrollTo({ left: targetLeft, behavior: 'smooth' });
-    }
-
-    function scrollHours(delta) {
-      const shell = document.getElementById('epgShell');
-      shell.scrollBy({ left: delta * 60 * PX_PER_MIN, behavior: 'smooth' });
-    }
-
-    function jumpTonight() {
-      const d = new Date();
-      d.setHours(19, 0, 0, 0);
-      d.setDate(d.getDate() + selectedDayOffset);
-      const sec = Math.floor(d.getTime() / 1000);
-      const shell = document.getElementById('epgShell');
-      const targetLeft = Math.max(0, ((sec - gridStartSec) / 60) * PX_PER_MIN - 40);
-      shell.scrollTo({ left: targetLeft, behavior: 'smooth' });
-    }
-
-    function openProgramModal(eventId) {
-      const ev = epgEvents.find(x => x.eventId === eventId);
-      if (!ev) return;
-      const now = Math.floor(Date.now() / 1000);
-      const isLive = ev.start <= now && ev.stop >= now;
-      const isSched = ev.dvrState === 'scheduled' || ev.dvrState === 'recording';
-
-      document.getElementById('pChannel').textContent = `${ev.channelNumber || ''} ${ev.channelName || ''}`.trim();
-
-      const tagEl = document.getElementById('pTag');
-      if (ev.repeat) {
-        tagEl.style.display = 'inline-block';
-        tagEl.className = 'status-badge status-muted';
-        tagEl.textContent = 'Repeat';
-      } else if (ev.episodeOnscreen || ev.subtitle) {
-        tagEl.style.display = 'inline-block';
-        tagEl.className = 'status-badge status-completed';
-        tagEl.textContent = 'New';
-      } else {
-        tagEl.style.display = 'none';
-      }
-
-      const stEl = document.getElementById('pStatus');
-      if (isSched) {
-        stEl.style.display = 'inline-block';
-        stEl.className = 'status-badge status-scheduled';
-        stEl.textContent = ev.dvrState;
-      } else if (isLive) {
-        stEl.style.display = 'inline-block';
-        stEl.className = 'status-badge status-recording';
-        stEl.textContent = 'LIVE NOW';
-      } else {
-        stEl.style.display = 'none';
-      }
-
-      document.getElementById('pTitle').textContent = ev.title || 'Untitled';
-      const metaParts = [ev.episodeOnscreen, ev.subtitle, ev.copyright_year ? String(ev.copyright_year) : '', ev.ageRating].filter(Boolean);
-      document.getElementById('pSub').textContent = metaParts.join(' • ');
-      document.getElementById('pTime').textContent = `${fmtTime(ev.start)} – ${fmtShortTime(ev.stop)}`;
-      document.getElementById('pDesc').textContent = ev.description || 'No description available.';
-
-      const matchingUpcoming = upcoming.find(u => u.broadcast === ev.eventId || (u.disp_title === ev.title && Math.abs((u.start || 0) - ev.start) < 300));
-      document.getElementById('pPadStart').value = String(matchingUpcoming ? (matchingUpcoming.start_extra || 0) : 0);
-      document.getElementById('pPadStop').value = String(matchingUpcoming ? (matchingUpcoming.stop_extra || 0) : 0);
-
-      const actionsEl = document.getElementById('pActions');
-      actionsEl.innerHTML = '';
-
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'ghost';
-      closeBtn.textContent = 'Close';
-      closeBtn.onclick = () => document.getElementById('progModal').close();
-      actionsEl.appendChild(closeBtn);
-
-      const seriesBtn = document.createElement('button');
-      seriesBtn.className = 'ghost';
-      seriesBtn.textContent = '↻ Record Series';
-      seriesBtn.onclick = async () => {
-        await recordSeries(
-          ev.title || '',
-          ev.channelUuid || '',
-          parseInt(document.getElementById('pSeriesBtype').value, 10),
-          parseInt(document.getElementById('pPadStart').value, 10),
-          parseInt(document.getElementById('pPadStop').value, 10)
-        );
-        document.getElementById('progModal').close();
-      };
-      actionsEl.appendChild(seriesBtn);
-
-      if (isSched && matchingUpcoming) {
-        const savePadBtn = document.createElement('button');
-        savePadBtn.className = 'primary';
-        savePadBtn.textContent = 'Save Padding';
-        savePadBtn.onclick = async () => {
-          await updateEntryPadding(
-            matchingUpcoming.uuid,
-            parseInt(document.getElementById('pPadStart').value, 10),
-            parseInt(document.getElementById('pPadStop').value, 10)
-          );
-          document.getElementById('progModal').close();
-        };
-        actionsEl.appendChild(savePadBtn);
-
-        const cancelBtn = document.createElement('button');
-        cancelBtn.className = 'rec';
-        cancelBtn.textContent = 'Cancel Recording';
-        cancelBtn.onclick = async () => {
-          await cancelRecording(matchingUpcoming.uuid);
-          document.getElementById('progModal').close();
-        };
-        actionsEl.appendChild(cancelBtn);
-      } else {
-        const recBtn = document.createElement('button');
-        recBtn.className = 'rec';
-        recBtn.disabled = isSched;
-        recBtn.textContent = isSched ? 'Scheduled' : '● Record';
-        recBtn.onclick = async () => {
-          await recordEvent(
-            ev.eventId,
-            parseInt(document.getElementById('pPadStart').value, 10),
-            parseInt(document.getElementById('pPadStop').value, 10)
-          );
-          document.getElementById('progModal').close();
-        };
-        actionsEl.appendChild(recBtn);
-      }
-
-      document.getElementById('progModal').showModal();
-    }
-
-    function renderUpcoming(conflictsMap = new Map()) {
-      const grid = document.getElementById('upcomingGrid');
-      if (!upcoming.length) {
-        grid.innerHTML = '<div class="empty">No upcoming scheduled recordings.</div>';
-        return;
-      }
-      const tunerCount = statusData.tuner_count || 4;
-      grid.innerHTML = upcoming.map(r => {
-        const sim = conflictsMap.get(r.uuid);
-        const padInfo = [];
-        if (r.start_extra) padInfo.push(`+${r.start_extra}m early`);
-        if (r.stop_extra) padInfo.push(`+${r.stop_extra}m late`);
-        return `
-          <div class="card${sim ? ' is-conflict' : ''}">
-            <div>
-              <div class="card-head">
-                <span class="ch-badge">${esc(r.channelname)}</span>
-                <div style="display:flex;gap:6px;align-items:center">
-                  ${sim ? `<span class="status-badge status-recording">⚠ Conflict (${sim}/${tunerCount})</span>` : ''}
-                  <span class="status-badge ${r.sched_status === 'recording' ? 'status-recording' : 'status-scheduled'}">${esc(r.sched_status || r.status || 'scheduled')}</span>
-                </div>
-              </div>
-              <div class="title">${esc(r.disp_title)}</div>
-              ${r.disp_subtitle ? `<div class="sub">${esc(r.disp_subtitle)}</div>` : ''}
-              <div class="sub" style="margin-top:4px">${fmtTime(r.start_real || r.start)} – ${fmtShortTime(r.stop_real || r.stop)}</div>
-              ${padInfo.length ? `<div class="sub" style="margin-top:2px;color:#93c5fd">Padding: ${padInfo.join(', ')}</div>` : ''}
-            </div>
-            <div class="actions">
-              <button class="ghost" style="color:#fca5a5" onclick="cancelRecording('${esc(r.uuid)}')">Cancel Recording</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function matchPostprocJob(rec) {
-      const jobs = (statusData.postproc && statusData.postproc.jobs) || [];
-      const t = (rec.disp_title || '').toLowerCase();
-      return jobs.find(j => (j.title || '').toLowerCase() === t || (j.input || '').toLowerCase().includes(t));
-    }
-
-    function renderFinished() {
-      const pp = statusData.postproc || { jobs: [], tail: '' };
-      const badgeEl = document.getElementById('postprocBadge');
-      const jobsEl = document.getElementById('postprocJobs');
-      const tailEl = document.getElementById('postprocLogTail');
-
-      if (pp.jobs && pp.jobs.length) {
-        const latest = pp.jobs[0];
-        badgeEl.className = 'status-badge ' + (latest.state === 'done' ? 'status-completed' : latest.state === 'error' ? 'status-recording' : 'status-scheduled');
-        badgeEl.textContent = `${pp.jobs.length} recent job(s)`;
-        jobsEl.innerHTML = pp.jobs.slice(0, 6).map(j => `
-          <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;background:var(--bg);padding:6px 10px;border-radius:8px;border:1px solid var(--border)">
-            <span><b>${esc(j.title || j.input)}</b> &bull; <span style="color:var(--muted)">${esc(j.started)}</span></span>
-            <span style="color:${j.state === 'done' ? '#86efac' : j.state === 'error' ? '#fca5a5' : '#fcd34d'}">${esc(j.state)} (${esc(j.comskip)})</span>
-          </div>
-        `).join('');
-      } else {
-        badgeEl.className = 'status-badge status-muted';
-        badgeEl.textContent = 'No recent jobs';
-        jobsEl.innerHTML = '<div class="sub">No post-processing runs logged yet.</div>';
-      }
-      tailEl.textContent = pp.tail || 'Log file is empty.';
-
-      const grid = document.getElementById('finishedGrid');
-      if (!finished.length) {
-        grid.innerHTML = '<div class="empty">No finished recordings yet.</div>';
-        return;
-      }
-      grid.innerHTML = finished.map(r => {
-        const ppJob = matchPostprocJob(r);
-        const ppText = ppJob ? `MKV: ${ppJob.state} (${ppJob.comskip})` : '';
-        return `
-          <div class="card">
-            <div>
-              <div class="card-head">
-                <span class="ch-badge">${esc(r.channelname)}</span>
-                <span class="status-badge status-completed">${fmtSize(r.filesize) || esc(r.sched_status)}</span>
-              </div>
-              <div class="title">${esc(r.disp_title)}</div>
-              ${r.disp_subtitle ? `<div class="sub">${esc(r.disp_subtitle)}</div>` : ''}
-              <div class="sub">${fmtTime(r.start)}</div>
-              ${ppText ? `<div class="sub" style="margin-top:4px;color:#86efac">${esc(ppText)}</div>` : ''}
-            </div>
-            <div class="actions">
-              ${r.url ? `<button class="primary" onclick="openPlayer('${esc(r.url)}', '${esc(r.disp_title)}')">▶ Play</button>` : ''}
-              ${r.url ? `<a class="ghost" style="border:1px solid var(--border);border-radius:8px;color:var(--text)" href="/tvh/${esc(r.url)}" download>Download</a>` : ''}
-              <button class="ghost" style="color:#fca5a5" onclick="deleteItem('${esc(r.uuid)}')">Delete</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function openPlayer(tvhUrl, title) {
-      const vid = document.getElementById('playerVideo');
-      document.getElementById('playerTitle').textContent = title || 'Playback';
-      vid.src = '/tvh/' + tvhUrl;
-      document.getElementById('playerModal').showModal();
-      vid.play().catch(() => {});
-    }
-
-    function closePlayer() {
-      const vid = document.getElementById('playerVideo');
-      vid.pause();
-      vid.removeAttribute('src');
-      vid.load();
-      document.getElementById('playerModal').close();
-    }
-
-    function btypeLabel(btype) {
-      if (btype === 1) return 'New (skip repeats)';
-      if (btype === 3) return 'Strict New Only';
-      if (btype === 2) return 'Repeats Only';
-      return 'All Episodes';
-    }
-
-    function channelLabel(chUuid) {
-      if (!chUuid) return 'Any Channel';
-      const c = channels.find(x => x.uuid === chUuid);
-      return c ? `${c.number || ''} ${c.name}`.trim() : chUuid;
-    }
-
-    function renderAutorec() {
-      const grid = document.getElementById('autorecGrid');
-      if (!autorecs.length) {
-        grid.innerHTML = '<div class="empty">No series recording rules yet.</div>';
-        return;
-      }
-      grid.innerHTML = autorecs.map(a => {
-        const pads = [];
-        if (a.start_extra) pads.push(`+${a.start_extra}m early`);
-        if (a.stop_extra) pads.push(`+${a.stop_extra}m late`);
-        return `
-          <div class="card">
-            <div>
-              <div class="card-head">
-                <span class="ch-badge">${esc(channelLabel(a.channel))}</span>
-                <span class="status-badge ${a.enabled ? 'status-completed' : 'status-muted'}">${a.enabled ? 'Enabled' : 'Paused'}</span>
-              </div>
-              <div class="title">${esc(a.name || a.title)}</div>
-              <div class="sub">Matches: ${esc(a.title)} &bull; ${esc(btypeLabel(a.btype))}</div>
-              ${pads.length ? `<div class="sub" style="margin-top:2px;color:#93c5fd">Padding: ${pads.join(', ')}</div>` : ''}
-            </div>
-            <div class="actions">
-              <button class="ghost" onclick="openAutorecModal('${esc(a.uuid)}')">Edit Rule</button>
-              <button class="ghost" style="color:#fca5a5" onclick="deleteItem('${esc(a.uuid)}')">Delete Rule</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function openAutorecModal(uuid) {
-      const a = autorecs.find(x => x.uuid === uuid);
-      if (!a) return;
-      document.getElementById('arUuid').value = a.uuid;
-      document.getElementById('arTitle').value = a.title || a.name || '';
-      document.getElementById('arEnabled').value = a.enabled ? '1' : '0';
-      document.getElementById('arChannel').value = a.channel || '';
-      document.getElementById('arBtype').value = String(a.btype ?? 0);
-      document.getElementById('arPadStart').value = String(a.start_extra || 0);
-      document.getElementById('arPadStop').value = String(a.stop_extra || 0);
-      document.getElementById('autorecModal').showModal();
-    }
-
-    async function saveAutorec() {
-      try {
-        await api('/api/dvr/autorec_update', 'POST', {
-          uuid: document.getElementById('arUuid').value,
-          title: document.getElementById('arTitle').value.trim(),
-          name: document.getElementById('arTitle').value.trim(),
-          enabled: document.getElementById('arEnabled').value === '1',
-          channel: document.getElementById('arChannel').value,
-          btype: parseInt(document.getElementById('arBtype').value, 10),
-          start_extra: parseInt(document.getElementById('arPadStart').value || '0', 10),
-          stop_extra: parseInt(document.getElementById('arPadStop').value || '0', 10)
-        });
-        document.getElementById('autorecModal').close();
-        toast('Series rule updated!');
-        loadAll();
-      } catch (e) {
-        toast('Failed: ' + e.message);
-      }
-    }
-
-    async function recordEvent(eventId, start_extra = 0, stop_extra = 0) {
-      try {
-        const config_uuid = document.getElementById('dvrProfile').value;
-        await api('/api/dvr/record_event', 'POST', { event_id: eventId, config_uuid, start_extra, stop_extra });
-        toast('Recording scheduled!');
-        loadAll();
-      } catch (e) {
-        toast('Failed: ' + e.message);
-      }
-    }
-
-    async function updateEntryPadding(uuid, start_extra, stop_extra) {
-      try {
-        await api('/api/dvr/entry_update', 'POST', { uuid, start_extra, stop_extra });
-        toast('Recording padding updated!');
-        loadAll();
-      } catch (e) {
-        toast('Failed: ' + e.message);
-      }
-    }
-
-    async function recordSeries(title, channel_uuid, btype = 1, start_extra = 0, stop_extra = 0) {
-      if (!title) return;
-      try {
-        const config_uuid = document.getElementById('dvrProfile').value;
-        await api('/api/dvr/record_series', 'POST', { title, channel_uuid, config_uuid, btype, start_extra, stop_extra });
-        toast(`Series rule created for "${title}"`);
-        loadAll();
-      } catch (e) {
-        toast('Failed: ' + e.message);
-      }
-    }
-
-    async function cancelRecording(uuid) {
-      try {
-        await api('/api/dvr/cancel', 'POST', { uuid });
-        toast('Recording canceled');
-        loadAll();
-      } catch (e) {
-        toast('Failed: ' + e.message);
-      }
-    }
-
-    async function deleteItem(uuid) {
-      try {
-        await api('/api/dvr/delete', 'POST', { uuid });
-        toast('Deleted');
-        loadAll();
-      } catch (e) {
-        toast('Failed: ' + e.message);
-      }
-    }
-
-    function openManualModal() {
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      const toLocal = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      document.getElementById('mStart').value = toLocal(now);
-      document.getElementById('mStop').value = toLocal(new Date(now.getTime() + 3600000));
-      document.getElementById('mPadStart').value = '0';
-      document.getElementById('mPadStop').value = '0';
-      document.getElementById('manualModal').showModal();
-    }
-
-    async function submitManual() {
-      try {
-        const start = Math.floor(new Date(document.getElementById('mStart').value).getTime() / 1000);
-        const stop = Math.floor(new Date(document.getElementById('mStop').value).getTime() / 1000);
-        const channel_uuid = document.getElementById('mChannel').value;
-        const title = document.getElementById('mTitle').value.trim() || 'Manual Recording';
-        const config_uuid = document.getElementById('dvrProfile').value;
-        const start_extra = parseInt(document.getElementById('mPadStart').value || '0', 10);
-        const stop_extra = parseInt(document.getElementById('mPadStop').value || '0', 10);
-        if (!start || !stop || stop <= start) throw new Error('End time must be after start time');
-        await api('/api/dvr/record_manual', 'POST', { start, stop, channel_uuid, title, config_uuid, start_extra, stop_extra });
-        document.getElementById('manualModal').close();
-        toast('Manual recording scheduled!');
-        loadAll();
-      } catch (e) {
-        toast('Failed: ' + e.message);
-      }
-    }
-
-    (async () => {
-      try {
-        await api('/api/me');
-        showApp();
-        loadAll();
-      } catch (_) {
-        showLogin();
-      }
-    })();
-  </script>
+  <script src="static/app.js"></script>
 </body>
 </html>

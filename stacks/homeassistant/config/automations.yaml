@@ -26,6 +26,8 @@
         title: "Front Porch Alert"
         message: "{{ label }} detected on Front Porch!"
         data:
+          ttl: 0
+          priority: high
           image: "{{ thumb_url }}"
           clickAction: "/cameras/front-porch"
           tag: "{{ event_id }}"
@@ -67,12 +69,14 @@
           {% elif s == 'disarmed' %}Disarmed
           {% elif s == 'triggered' %}ALARM TRIGGERED!
           {% else %}{{ s | title }}{% endif %}
-        detail: "{{ state_attr('event.alarm_control_panel_system_events', 'last_event_info') or trigger.to_state.attributes.get('changed_by') or ('Status changed to ' ~ state_label) }}"
+        detail: "{{ trigger.to_state.attributes.last_event_info or trigger.to_state.attributes.changed_by or ('Status changed to ' ~ state_label) }}"
     - action: notify.mobile_app_pixel_10_pro_xl
       data:
         title: "SimpliSafe: {{ state_label }}"
         message: "{{ detail }}"
         data:
+          ttl: 0
+          priority: high
           clickAction: "/lovelace"
           tag: "simplisafe-status"
           notification_icon: "mdi:shield-home"
@@ -83,6 +87,8 @@
         data:
           url: "/lovelace"
           tag: "simplisafe-status"
+          push:
+            interruption-level: "time-sensitive"
   mode: single
 
 - id: 'simplisafe_error_alert'
@@ -109,6 +115,8 @@
         title: "SimpliSafe Alert / Error"
         message: "{{ err_msg }}"
         data:
+          ttl: 0
+          priority: high
           clickAction: "/lovelace"
           tag: "simplisafe-error"
           notification_icon: "mdi:alert-circle"
@@ -119,5 +127,6 @@
         data:
           url: "/lovelace"
           tag: "simplisafe-error"
+          push:
+            interruption-level: "time-sensitive"
   mode: queued
-

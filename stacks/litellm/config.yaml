@@ -1,0 +1,37 @@
+general_settings:
+  store_model_in_db: false
+
+model_list:
+  # Primary free model (Groq Llama 3.3 70B)
+  - model_name: free
+    litellm_params:
+      model: groq/llama-3.3-70b-versatile
+      api_key: os.environ/GROQ_API_KEY
+
+  # Fallback 1: Gemini 3.6 Flash Free Tier (current replacement for 3.5 Flash)
+  - model_name: free-fallback-gemini
+    litellm_params:
+      model: gemini/gemini-3.6-flash
+      api_key: os.environ/GEMINI_API_KEY
+
+  # Fallback 2: Gemini 3.5 Flash-Lite Free Tier (official replacement for 2.5 Flash)
+  - model_name: free-fallback-gemini-lite
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+
+  # Fallback 3: OpenRouter Free Auto-Router (last resort due to 50 RPD cap)
+  - model_name: free-fallback-openrouter
+    litellm_params:
+      model: openrouter/openrouter/free
+      api_key: os.environ/OPENROUTER_API_KEY
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 2
+  allowed_fails: 1
+  cooldown_time: 300
+  fallbacks:
+    - {"free": ["free-fallback-gemini", "free-fallback-gemini-lite", "free-fallback-openrouter"]}
+  context_window_fallbacks:
+    - {"free": ["free-fallback-gemini", "free-fallback-gemini-lite", "free-fallback-openrouter"]}

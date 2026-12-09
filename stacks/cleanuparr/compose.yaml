@@ -1,0 +1,25 @@
+services:
+  cleanuparr:
+    image: ghcr.io/cleanuparr/cleanuparr:latest
+    container_name: cleanuparr
+    ports:
+      - 11011:11011
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - TZ=${TZ:-America/Los_Angeles}
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+    volumes:
+      - ./config:/config
+      - /mnt/media/data:/data
+    networks:
+      - media_network
+    restart: unless-stopped
+
+networks:
+  media_network:
+    external: true

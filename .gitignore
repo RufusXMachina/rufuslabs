@@ -16,7 +16,11 @@ tmp/
 *.log
 .DS_Store
 
-# Whitelist stack configs
+# Whitelist stack configs & example env files
+!.env.example
 !stacks/**/config/
 !stacks/**/config/*.yml
+!stacks/**/config/*.yaml
 !stacks/**/config/*.conf
+!stacks/**/frigate-config/
+!stacks/**/frigate-config/*.yml

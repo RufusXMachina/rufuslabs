@@ -1,0 +1,15 @@
+services:
+  clips-server:
+    image: nginx:alpine
+    container_name: clips-server
+    ports:
+      - 8095:80
+    volumes:
+      - /home/steve/streaming:/usr/share/nginx/html:ro
+    networks:
+      - media_network
+    restart: unless-stopped
+
+networks:
+  media_network:
+    external: true

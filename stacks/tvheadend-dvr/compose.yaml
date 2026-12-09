@@ -14,6 +14,8 @@ services:
     volumes:
       - ./app.py:/app/app.py:ro
       - ./index.html:/app/index.html:ro
+      - ./static:/app/static:ro
+      - ./export_epg.py:/app/export_epg.py:ro
       - ./manifest.json:/app/manifest.json:ro
       - ./sw.js:/app/sw.js:ro
       - ./icon.svg:/app/icon.svg:ro
@@ -26,5 +28,5 @@ services:
       - /opt/stacks/tvheadend/scripts/export-plex-epg.py:/app/export-plex-epg.py:ro
       - /opt/stacks/tvheadend/XMLTV:/tvh-xmltv
       - /opt/stacks/tvheadend/config/epggrab:/tvh-epggrab
-      - /opt/stacks/plex-stack/config/plex/Library/Application Support/Plex Media Server/Plug-in Support/Databases:/plex-db:ro
+      - /opt/stacks/plex/config/Library/Application Support/Plex Media Server/Plug-in Support/Databases:/plex-db:ro
     restart: unless-stopped

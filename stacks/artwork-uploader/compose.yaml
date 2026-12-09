@@ -1,0 +1,35 @@
+services:
+  startup-delay:
+    image: alpine
+    container_name: artwork-uploader-delay
+    command: sleep 60
+    networks:
+      - media_network
+
+  artwork-uploader:
+    image: ghcr.io/mscodemonkey/artwork-uploader:latest
+    container_name: artwork-uploader
+    depends_on:
+      startup-delay:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    ports:
+      - 3088:4567
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - /opt/stacks/artwork-uploader/config:/artwork-uploader/config:rw
+      - /opt/stacks/kometa/assets:/assets:rw
+    networks:
+      - media_network
+
+networks:
+  media_network:
+    external: true

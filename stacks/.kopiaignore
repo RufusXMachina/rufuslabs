@@ -1,0 +1,66 @@
+# Global heavy folders, temporary files, and debug logs
+**/cache/
+**/caches/
+**/Cache/
+**/Caches/
+*.tmp
+*.log
+*.bak
+*.txt
+
+# Block ALL video and audio media files
+*.mkv
+*.mp4
+*.avi
+*.ts
+*.mp3
+*.flac
+
+# SABnzbd: Ignore the entire downloads path inside config
+sabnzbd/config/Downloads/
+sabnzbd/downloads/
+sabnzbd/incomplete/
+sabnzbd/**/admin/
+
+# Backup Stack: Stop Kopia from backing up its own running caches
+backup/kopia_cache/
+backup/kopia_config/
+
+# Plex Stack: Ignore massive metadata caches, posters, old daily database rollbacks, and diagnostic models
+plex-stack/**/Cache/
+plex-stack/**/Metadata/
+plex-stack/**/Media/
+plex-stack/**/CrashReports/
+plex-stack/**/Logs/
+plex-stack/**/Scanners/
+plex-stack/**/Plug-in Support/Databases/*-202*
+
+# Media Automation Stacks: Ignore deep application backups and localized poster artwork caches
+media-stack/**/Backups/
+media-stack/**/MediaCover/
+vpn-stack/**/Backups/
+
+# AI Stack: Ignore node modules and local model/vector caches
+ai-stack/**/cache/
+ai-stack/**/storage/
+
+# Split Stacks (added after separating combined stacks)
+plex/**/Cache/
+plex/**/Metadata/
+plex/**/Media/
+plex/**/CrashReports/
+plex/**/Logs/
+plex/**/Scanners/
+plex/**/Plug-in Support/Databases/*-202*
+plex/transcode/
+
+sonarr/**/Backups/
+sonarr/**/MediaCover/
+radarr/**/Backups/
+radarr/**/MediaCover/
+bazarr/**/Backups/
+prowlarr/**/Backups/
+lidarr/**/Backups/
+lidarr/**/MediaCover/
+seerr/**/Backups/
+tautulli/**/backups/

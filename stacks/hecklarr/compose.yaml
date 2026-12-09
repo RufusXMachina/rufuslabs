@@ -1,0 +1,24 @@
+services:
+  hecklarr:
+    image: ghcr.io/jordanade/hecklarr:latest
+    container_name: hecklarr
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    ports:
+      - "8795:6162"
+    volumes:
+      - /opt/stacks/hecklarr/config:/config
+    networks:
+      - media_network
+
+networks:
+  media_network:
+    external: true

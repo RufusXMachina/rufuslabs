@@ -78,7 +78,8 @@ flowchart TD
         subgraph CloudMgmt["☁️ Cloud, Security & Management"]
             Vault["Vaultwarden (Password Vault)"]
             FreshRSS["FreshRSS (RSS Reader)"]
-            HomeAssistant["Home Assistant (Home Automation)"]
+            HomeAssistant["Home Assistant + Frigate + Mosquitto"]
+            LiteLLM["LiteLLM Proxy + Postgres (AI Gateway)"]
             Dockhand["Dockhand (Container Orchestration)"]
             Duplicati["Duplicati / Kopia (Backup Engine)"]
         end
@@ -178,6 +179,7 @@ Only active, currently deployed services are listed below:
 | | `kavita` | Fast, lightweight reader for comics, manga, and e-books |
 | | `shelfmark` | Book discovery and library integration |
 | | `metube` | Web-based yt-dlp frontend for on-demand video and audio archival |
+| **AI & LLM Gateway** | `litellm` | OpenAI-compatible LLM proxy gateway with multi-provider fallback routing and Postgres backend (`litellm` + `db`) |
 | **Cloud & Security** | `vaultwarden` | Lightweight, self-hosted Bitwarden-compatible password manager |
 | | `freshrss` | Self-hosted RSS feed aggregator and reader |
 | | `homeassistant` | Open-source home automation platform and smart home device orchestrator |
@@ -185,6 +187,7 @@ Only active, currently deployed services are listed below:
 | **NVR & Smart Security** | `frigate` | Real-time NVR with TFLite AI object & motion detection (person, car, dog, cat) |
 | | `mosquitto` | Eclipse Mosquitto MQTT broker bridging Frigate detection events to Home Assistant |
 | | `wyze-bridge` | Low-latency local RTSP & WebRTC video bridge for Wyze Cam v3 |
+| | `clips-server` | Lightweight Nginx static server for streaming clips |
 | **Management & Health** | `dockhand` | Web UI for Docker container, image, and stack orchestration |
 | | `duplicati` | Automated, encrypted snapshot backups to the Synology NAS |
 
@@ -195,7 +198,8 @@ Only active, currently deployed services are listed below:
 1. **Zero Port Forwarding**: The firewall blocks all incoming WAN ports. External ingress is secured end-to-end through Cloudflare Zero Trust tunnels with identity provider authentication.
 2. **Download Isolation (VPN Killswitch)**: BitTorrent traffic is routed exclusively through a Gluetun WireGuard container. If the VPN tunnel drops, traffic instantly halts with no IP leaks.
 3. **Dedicated Transcoding Mount**: Plex transcode workspace is isolated on dedicated host SSD storage (`./transcode:/transcode`) with unrestricted throughput, preventing buffer overflows during multi-hour live broadcasts and multi-tuner DVR sessions.
-4. **Automated 3-2-1 Backups**: Daily encrypted snapshots of `/opt/stacks` configuration files and container databases are captured and mirrored to the Synology NAS.
+4. **Separated Stack Architecture**: Each independent service runs in its own `/opt/stacks/<service>/compose.yaml` for isolated updates and restarts. Only tightly coupled dependencies remain grouped: `homeassistant` (`homeassistant` + `frigate` + `mosquitto`), `vpn-stack` (`gluetun` + `drive-wait` + `qbittorrent` + `qbittorrent-private` + `byparr`), and `litellm` (`litellm` + `postgres:16`).
+5. **Automated 3-2-1 Backups**: Daily encrypted snapshots of `/opt/stacks` configuration files and container databases are captured and mirrored to the Synology NAS.
 
 ---
 

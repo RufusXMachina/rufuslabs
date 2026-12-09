@@ -6,37 +6,89 @@ import http.cookies
 import json
 import os
 import re
+import secrets
 import subprocess
+import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-TVH_URL = os.environ.get("TVH_URL", "http://10.0.0.31:9981")
+APP_TITLE = os.environ.get("APP_TITLE", "Tvheadend DVR").strip() or "Tvheadend DVR"
+RAW_BASE_PATH = os.environ.get("BASE_PATH", "").strip()
+BASE_PATH = ("/" + RAW_BASE_PATH.strip("/")) if RAW_BASE_PATH.strip("/") else ""
+TIME_FORMAT = "24h" if os.environ.get("TIME_FORMAT", "12h").strip().lower() == "24h" else "12h"
+try:
+    PRIME_TIME_HOUR = max(0, min(23, int(os.environ.get("PRIME_TIME_HOUR", "19"))))
+except ValueError:
+    PRIME_TIME_HOUR = 19
+
+TVH_URL = os.environ.get("TVH_URL", "http://127.0.0.1:9981").rstrip("/")
+TVH_USER = os.environ.get("TVH_USER", "")
+TVH_PASS = os.environ.get("TVH_PASS", "")
 PORT = int(os.environ.get("PORT", "9985"))
-DVR_USER = os.environ.get("DVR_USER", "steve")
+DVR_USER = os.environ.get("DVR_USER", "admin")
 DVR_PASS = os.environ.get("DVR_PASS", "")
-DVR_SECRET = os.environ.get("DVR_SECRET", "fallback-secret").encode("utf-8")
+DISABLE_AUTH = os.environ.get("DISABLE_AUTH", "").strip().lower() in ("1", "true", "yes")
+AUTH_HEADER = os.environ.get("AUTH_HEADER", "").strip()
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "data"))
 PREFS_FILE = os.path.join(DATA_DIR, "prefs.json")
-PASSWD_GLOB = "/tvh-passwd/*"
-POSTPROC_LOG = "/tvh-config/postproc.log"
-TV_LIBRARY_DIR = "/tv-library"
-PLEX_DB_GLOB = "/plex-db/tv.plex.providers.epg.cloud-*.db"
-XMLTV_OUT = "/tvh-xmltv/guide.xml"
-XMLTV_SOCK = "/tvh-epggrab/xmltv.sock"
-EXPORT_SCRIPT = "/app/export-plex-epg.py"
-COOKIE_NAME = "tvh_dvr_session"
-SESSION_TTL = 30 * 86400
+SECRET_FILE = os.path.join(DATA_DIR, ".secret")
+PASSWD_GLOB = os.environ.get("TVH_PASSWD_GLOB", "/tvh-passwd/*")
+POSTPROC_LOG = os.environ.get("POSTPROC_LOG", "/tvh-config/postproc.log")
+MEDIA_DIR = os.environ.get("MEDIA_DIR", "")
+
+PLEX_DB_GLOB = os.environ.get("PLEX_DB_GLOB", "/plex-db/tv.plex.providers.epg.cloud-*.db")
+JELLYFIN_URL = os.environ.get("JELLYFIN_URL", "")
+JELLYFIN_API_KEY = os.environ.get("JELLYFIN_API_KEY", "")
+EMBY_URL = os.environ.get("EMBY_URL", "")
+EMBY_API_KEY = os.environ.get("EMBY_API_KEY", "")
+XMLTV_OUT = os.environ.get("XMLTV_OUT", "/tvh-xmltv/guide.xml")
+XMLTV_SOCK = os.environ.get("XMLTV_SOCK", "/tvh-epggrab/xmltv.sock")
+EXPORT_SCRIPT = os.environ.get("EXPORT_SCRIPT", os.path.join(BASE_DIR, "export_epg.py"))
+
+try:
+    EPG_SYNC_INTERVAL_HOURS = max(0.0, float(os.environ.get("EPG_SYNC_INTERVAL_HOURS", "0")))
+except ValueError:
+    EPG_SYNC_INTERVAL_HOURS = 0.0
 
 DEFAULT_FAVORITE_NUMBERS = {
-    "13.3", "18.1", "24.1", "24.4", "26.1", "30.1",
-    "43.5", "43.6", "43.8", "47.1", "47.3", "59.1",
+    x.strip() for x in os.environ.get("DEFAULT_FAVORITES", "").split(",") if x.strip()
 }
 
+COOKIE_NAME = "tvh_dvr_session"
+SESSION_TTL = 30 * 86400
+STREAM_TOKEN_TTL = 86400
 _FAILED_LOGINS = {}
+_SYNC_LOCK = threading.Lock()
+_LAST_SYNC = {"timestamp": 0, "ok": None, "output": "", "error": ""}
+
+
+def load_or_create_secret() -> bytes:
+    env_sec = os.environ.get("DVR_SECRET", "").strip()
+    if env_sec:
+        return env_sec.encode("utf-8")
+    os.makedirs(DATA_DIR, exist_ok=True)
+    if os.path.exists(SECRET_FILE):
+        with open(SECRET_FILE, "r", encoding="utf-8") as f:
+            val = f.read().strip()
+            if val:
+                return val.encode("utf-8")
+    val = secrets.token_hex(32)
+    with open(SECRET_FILE, "w", encoding="utf-8") as f:
+        f.write(val)
+    try:
+        os.chmod(SECRET_FILE, 0o600)
+    except Exception:
+        pass
+    return val.encode("utf-8")
+
+
+DVR_SECRET = load_or_create_secret()
 
 
 def make_token(username):
@@ -66,25 +118,49 @@ def verify_token(token):
     return None
 
 
-def get_tvh_admin_opener():
-    password = None
-    for path in glob.glob(PASSWD_GLOB):
-        if path.endswith(".bak"):
-            continue
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if data.get("username") == "steve" and data.get("enabled"):
-                raw = base64.b64decode(data.get("password2", "")).decode("utf-8", errors="ignore")
-                if raw.startswith("TVHeadend-Hide-"):
-                    password = raw[len("TVHeadend-Hide-"):]
-                    break
-        except Exception:
-            continue
+def make_stream_token(channel_uuid: str) -> str:
+    exp = int(time.time()) + STREAM_TOKEN_TTL
+    payload = f"stream:{channel_uuid}:{exp}".encode("utf-8")
+    sig = hmac.new(DVR_SECRET, payload, hashlib.sha256).hexdigest()
+    return f"{exp}:{sig}"
+
+
+def verify_stream_token(channel_uuid: str, tok: str) -> bool:
+    if not tok or ":" not in tok:
+        return False
+    exp_s, sig = tok.split(":", 1)
+    try:
+        exp = int(exp_s)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    payload = f"stream:{channel_uuid}:{exp}".encode("utf-8")
+    expected = hmac.new(DVR_SECRET, payload, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, expected)
+
+
+def get_tvh_opener():
+    user, password = TVH_USER, TVH_PASS
     if not password:
+        for path in glob.glob(PASSWD_GLOB):
+            if path.endswith(".bak"):
+                continue
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if data.get("enabled") and (not user or data.get("username") == user):
+                    raw = base64.b64decode(data.get("password2", "")).decode("utf-8", errors="ignore")
+                    if raw.startswith("TVHeadend-Hide-"):
+                        user = data.get("username")
+                        password = raw[len("TVHeadend-Hide-"):]
+                        break
+            except Exception:
+                continue
+    if not user or not password:
         return None
     pm = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-    pm.add_password(None, TVH_URL, "steve", password)
+    pm.add_password(None, TVH_URL, user, password)
     return urllib.request.build_opener(
         urllib.request.HTTPDigestAuthHandler(pm),
         urllib.request.HTTPBasicAuthHandler(pm),
@@ -97,7 +173,7 @@ def tvh_request(path, params=None, data=None, admin=False):
         url += "?" + urllib.parse.urlencode(params)
     body = urllib.parse.urlencode(data).encode("utf-8") if data is not None else None
     req = urllib.request.Request(url, data=body, method="POST" if body is not None else "GET")
-    opener = get_tvh_admin_opener() if admin else None
+    opener = get_tvh_opener()
     if opener is not None:
         with opener.open(req, timeout=20) as r:
             return r.status, r.headers.get("Content-Type", "application/json"), r.read()
@@ -105,26 +181,117 @@ def tvh_request(path, params=None, data=None, admin=False):
         return r.status, r.headers.get("Content-Type", "application/json"), r.read()
 
 
+def detect_capabilities():
+    plex_dbs = [p for p in glob.glob(PLEX_DB_GLOB) if not p.endswith(("-wal", "-shm"))]
+    has_sock = os.path.exists(XMLTV_SOCK)
+    sources = []
+    if has_sock and plex_dbs:
+        sources.append("plex")
+    if has_sock and JELLYFIN_URL and JELLYFIN_API_KEY:
+        sources.append("jellyfin")
+    if has_sock and EMBY_URL and EMBY_API_KEY:
+        sources.append("emby")
+    return {
+        "epg_sync_sources": sources,
+        "postproc_enabled": os.path.exists(POSTPROC_LOG),
+        "xmltv_export_enabled": os.path.exists(XMLTV_OUT),
+        "epg_sync_interval_hours": EPG_SYNC_INTERVAL_HOURS,
+    }
+
+
+def run_epg_sync(req_source: str = "") -> tuple[bool, str]:
+    caps = detect_capabilities()
+    sources = caps["epg_sync_sources"]
+    if not sources:
+        return False, "No guide sync source configured (Plex DB, Jellyfin, or Emby)."
+    to_run = [req_source] if req_source in sources else sources
+    outputs = []
+    with _SYNC_LOCK:
+        for src_name in to_run:
+            cmd = [
+                "python3", EXPORT_SCRIPT,
+                "--source", src_name,
+                "--out", XMLTV_OUT,
+                "--sock", XMLTV_SOCK,
+                "--tvh-url", TVH_URL,
+                "--passwd-glob", PASSWD_GLOB,
+                "--push",
+            ]
+            if TVH_USER:
+                cmd.extend(["--tvh-user", TVH_USER])
+            if TVH_PASS:
+                cmd.extend(["--tvh-pass", TVH_PASS])
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            if res.returncode != 0:
+                err = (res.stderr or res.stdout or f"{src_name} sync failed").strip()
+                _LAST_SYNC.update({"timestamp": int(time.time()), "ok": False, "output": "", "error": err})
+                return False, err
+            outputs.append(res.stdout.strip())
+        out_str = "\n".join(outputs)
+        _LAST_SYNC.update({"timestamp": int(time.time()), "ok": True, "output": out_str, "error": ""})
+        return True, out_str
+
+
+def epg_sync_loop():
+    if EPG_SYNC_INTERVAL_HOURS <= 0:
+        return
+    interval_sec = max(300.0, EPG_SYNC_INTERVAL_HOURS * 3600.0)
+    time.sleep(15)
+    while True:
+        try:
+            caps = detect_capabilities()
+            if caps["epg_sync_sources"]:
+                should_run = True
+                if os.path.exists(XMLTV_OUT):
+                    age = time.time() - os.path.getmtime(XMLTV_OUT)
+                    if age < interval_sec * 0.9:
+                        should_run = False
+                if should_run:
+                    ok, msg = run_epg_sync()
+                    print(f"[Auto EPG Sync] ok={ok}: {msg}", flush=True)
+        except Exception as e:
+            print(f"[Auto EPG Sync] error: {e}", flush=True)
+        time.sleep(interval_sec)
+
+
+def default_prefs_dict():
+    return {
+        "favorites": [],
+        "time_format": "auto",
+        "prime_hour": None,
+        "density": "comfortable",
+        "default_filter": "guide",
+        "default_dvr_config": "",
+        "default_pad_start": 0,
+        "default_pad_stop": 0,
+        "default_series_btype": 1,
+    }
+
+
 def load_prefs():
     os.makedirs(DATA_DIR, exist_ok=True)
+    base = default_prefs_dict()
     if os.path.exists(PREFS_FILE):
         try:
             with open(PREFS_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+                saved = json.load(f)
+            if isinstance(saved, dict):
+                base.update(saved)
+                return base
         except Exception:
             pass
-    # Seed initial favorites from matching default channel numbers
     fav_uuids = []
-    try:
-        _, _, raw = tvh_request("/api/channel/grid", params={"limit": "500"})
-        for ch in json.loads(raw.decode("utf-8")).get("entries", []):
-            if str(ch.get("number") or "").strip() in DEFAULT_FAVORITE_NUMBERS and ch.get("enabled") is not False:
-                fav_uuids.append(ch["uuid"])
-    except Exception:
-        pass
-    prefs = {"favorites": fav_uuids}
-    save_prefs(prefs)
-    return prefs
+    if DEFAULT_FAVORITE_NUMBERS:
+        try:
+            _, _, raw = tvh_request("/api/channel/grid", params={"limit": "500"})
+            for ch in json.loads(raw.decode("utf-8")).get("entries", []):
+                if str(ch.get("number") or "").strip() in DEFAULT_FAVORITE_NUMBERS and ch.get("enabled") is not False:
+                    fav_uuids.append(ch["uuid"])
+        except Exception:
+            pass
+    base["favorites"] = fav_uuids
+    save_prefs(base)
+    return base
 
 
 def save_prefs(prefs):
@@ -135,23 +302,28 @@ def save_prefs(prefs):
     os.replace(tmp, PREFS_FILE)
 
 
-def parse_postproc_status(max_lines=2500):
+def parse_postproc_status(max_bytes=2 * 1024 * 1024):
     jobs = []
     tail_lines = []
     if not os.path.exists(POSTPROC_LOG):
         return {"jobs": jobs, "tail": ""}
     try:
-        with open(POSTPROC_LOG, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.readlines()[-max_lines:]
+        with open(POSTPROC_LOG, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            sz = f.tell()
+            if sz > max_bytes:
+                f.seek(sz - max_bytes)
+                f.readline()  # discard partial line
+            else:
+                f.seek(0)
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
         tail_lines = [ln.rstrip("\n") for ln in lines[-60:]]
         cur = None
         for ln in lines:
             m_start = re.match(r"^\[([^\]]+)\]\s+Starting post-processing for:\s+(.+?)(?:\s+\|\s+title='([^']*)')?\s*$", ln)
             if m_start:
                 in_path = m_start.group(2).strip()
-                raw_t = (m_start.group(3) or "").strip()
-                if not raw_t:
-                    raw_t = os.path.basename(in_path).split(" - ")[0].strip()
+                raw_t = (m_start.group(3) or "").strip() or os.path.basename(in_path).split(" - ")[0].strip()
                 cur = {
                     "started": m_start.group(1),
                     "input": os.path.basename(in_path),
@@ -186,7 +358,8 @@ def parse_postproc_status(max_lines=2500):
 
 
 def get_disk_status():
-    target = TV_LIBRARY_DIR if os.path.exists(TV_LIBRARY_DIR) else "/"
+    candidates = [p for p in (MEDIA_DIR, "/tv-library", "/recordings", DATA_DIR) if p and os.path.exists(p)]
+    target = candidates[0] if candidates else "/"
     try:
         st = os.statvfs(target)
         total = st.f_blocks * st.f_frsize
@@ -202,7 +375,8 @@ def get_disk_status():
 
 
 STATIC_FILES = {
-    "/manifest.json": ("manifest.json", "application/manifest+json; charset=utf-8"),
+    "/static/style.css": ("static/style.css", "text/css; charset=utf-8"),
+    "/static/app.js": ("static/app.js", "application/javascript; charset=utf-8"),
     "/sw.js": ("sw.js", "application/javascript; charset=utf-8"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/icon-192.png": ("icon-192.png", "image/png"),
@@ -217,22 +391,44 @@ class Handler(BaseHTTPRequestHandler):
     def _client_ip(self):
         return self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For", "").split(",")[0].strip() or self.client_address[0]
 
-    def _current_user(self):
-        if not DVR_PASS:
-            return DVR_USER
+    def _strip_base(self, raw_path: str):
+        if BASE_PATH:
+            if raw_path == BASE_PATH:
+                return "__REDIRECT_SLASH__"
+            if raw_path.startswith(BASE_PATH + "/"):
+                return raw_path[len(BASE_PATH):]
+        return raw_path
+
+    def _auth_info(self):
+        if AUTH_HEADER:
+            sso_user = (self.headers.get(AUTH_HEADER) or "").strip()
+            if sso_user:
+                return sso_user, "sso"
+        if DISABLE_AUTH or not DVR_PASS:
+            return DVR_USER, "none"
         raw_cookie = self.headers.get("Cookie", "")
         if not raw_cookie:
-            return None
+            return None, "password"
         c = http.cookies.SimpleCookie()
         try:
             c.load(raw_cookie)
         except Exception:
-            return None
+            return None, "password"
         m = c.get(COOKIE_NAME)
-        return verify_token(m.value) if m else None
+        user = verify_token(m.value) if m else None
+        return user, "password"
+
+    def _current_user(self):
+        user, _ = self._auth_info()
+        return user
 
     def _is_https(self):
         return self.headers.get("X-Forwarded-Proto", "").lower() == "https" or "https" in self.headers.get("CF-Visitor", "")
+
+    def _external_base(self):
+        proto = "https" if self._is_https() else "http"
+        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or f"127.0.0.1:{PORT}"
+        return f"{proto}://{host}{BASE_PATH}"
 
     def _send_json(self, obj, status=200, extra_headers=None):
         raw = json.dumps(obj).encode("utf-8")
@@ -253,17 +449,55 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
-        path = parsed.path
+        path = self._strip_base(parsed.path)
+        if path == "__REDIRECT_SLASH__":
+            self.send_response(302)
+            self.send_header("Location", f"{BASE_PATH}/")
+            self.end_headers()
+            return
         qs = urllib.parse.parse_qs(parsed.query)
 
         if path == "/" or path == "/index.html":
-            with open(os.path.join(BASE_DIR, "index.html"), "rb") as f:
+            with open(os.path.join(BASE_DIR, "index.html"), "r", encoding="utf-8") as f:
                 html = f.read()
+            base_href = f"{BASE_PATH}/" if BASE_PATH else "/"
+            cfg_json = json.dumps({
+                "appTitle": APP_TITLE,
+                "basePath": BASE_PATH,
+                "timeFormat": TIME_FORMAT,
+                "primeHour": PRIME_TIME_HOUR,
+            })
+            inject = (
+                f'<base href="{base_href}" />\n'
+                f'  <script>window.__DVR_CONFIG__ = {cfg_json};</script>\n'
+            )
+            html = html.replace("<title>Tvheadend DVR Scheduler</title>", f"<title>{APP_TITLE}</title>", 1)
+            html = html.replace("<meta charset=\"UTF-8\" />", f"<meta charset=\"UTF-8\" />\n  {inject.rstrip()}", 1)
+            raw_html = html.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(html)))
+            self.send_header("Content-Length", str(len(raw_html)))
             self.end_headers()
-            self.wfile.write(html)
+            self.wfile.write(raw_html)
+            return
+
+        if path == "/manifest.json":
+            prefix = f"{BASE_PATH}/" if BASE_PATH else "/"
+            manifest = {
+                "name": APP_TITLE,
+                "short_name": APP_TITLE[:16],
+                "description": "Over-the-air program guide and DVR scheduler",
+                "start_url": prefix,
+                "display": "standalone",
+                "background_color": "#0b1120",
+                "theme_color": "#0b1120",
+                "icons": [
+                    {"src": f"{prefix}icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+                    {"src": f"{prefix}icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+                    {"src": f"{prefix}icon.svg", "sizes": "any", "type": "image/svg+xml"},
+                ],
+            }
+            self._send_json(manifest, 200, [("Content-Type", "application/manifest+json; charset=utf-8")])
             return
 
         if path in STATIC_FILES:
@@ -283,12 +517,66 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
             return
 
-        if path == "/api/me":
-            user = self._current_user()
-            if not user:
-                self._send_json({"authenticated": False}, 401)
+        if path == "/xmltv.xml":
+            if os.path.exists(XMLTV_OUT):
+                with open(XMLTV_OUT, "rb") as f:
+                    xml_raw = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/xml; charset=utf-8")
+                self.send_header("Content-Length", str(len(xml_raw)))
+                self.end_headers()
+                self.wfile.write(xml_raw)
             else:
-                self._send_json({"authenticated": True, "user": user})
+                self._send_json({"error": "No XMLTV guide exported yet"}, 404)
+            return
+
+        if path == "/health":
+            self._send_json({"ok": True, "service": APP_TITLE})
+            return
+
+        if path == "/api/me":
+            user, mode = self._auth_info()
+            if not user:
+                self._send_json({"authenticated": False, "auth_mode": mode}, 401)
+            else:
+                self._send_json({"authenticated": True, "user": user, "auth_mode": mode})
+            return
+
+        # Signed token exception for external player live streaming
+        if path.startswith("/tvh/stream/channel/"):
+            ch_uuid = path.split("/tvh/stream/channel/", 1)[1].strip("/")
+            st_tok = qs.get("st", [""])[0]
+            if not self._current_user() and not verify_stream_token(ch_uuid, st_tok):
+                self._send_json({"error": "Unauthorized"}, 401)
+                return
+            profile = qs.get("profile", ["pass"])[0]
+            qs_out = urllib.parse.urlencode({"profile": profile}) if profile else ""
+            target = f"/stream/channel/{ch_uuid}" + (f"?{qs_out}" if qs_out else "")
+            req = urllib.request.Request(f"{TVH_URL}{target}")
+            opener = get_tvh_opener() or urllib.request.build_opener()
+            try:
+                r = opener.open(req, timeout=20)
+                with r:
+                    self.send_response(r.status)
+                    for h in ("Content-Type", "Transfer-Encoding"):
+                        val = r.headers.get(h)
+                        if val and h.lower() != "transfer-encoding":
+                            self.send_header(h, val)
+                    if not r.headers.get("Content-Type"):
+                        self.send_header("Content-Type", "video/mp2t")
+                    self.end_headers()
+                    while True:
+                        chunk = r.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception as e:
+                try:
+                    self._send_json({"error": str(e)}, 502)
+                except Exception:
+                    pass
             return
 
         if not self._current_user():
@@ -319,13 +607,39 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(data)
                 return
 
+            if path.startswith("/api/channels/") and path.endswith(".m3u"):
+                ch_uuid = path[len("/api/channels/"):-len(".m3u")]
+                profile = qs.get("profile", ["pass"])[0]
+                name = qs.get("name", ["Live Channel"])[0]
+                tok = make_stream_token(ch_uuid)
+                stream_url = f"{self._external_base()}/tvh/stream/channel/{ch_uuid}?profile={urllib.parse.quote(profile)}&st={urllib.parse.quote(tok)}"
+                m3u = f"#EXTM3U\n#EXTINF:-1,{name}\n{stream_url}\n".encode("utf-8")
+                safe_fn = re.sub(r"[^A-Za-z0-9._-]+", "_", name) or ch_uuid
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/x-mpegurl; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{safe_fn}.m3u"')
+                self.send_header("Content-Length", str(len(m3u)))
+                self.end_headers()
+                self.wfile.write(m3u)
+                return
+
+            if path == "/api/channeltags":
+                try:
+                    _, _, raw = tvh_request("/api/channeltag/grid", params={"limit": "200"}, admin=True)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(raw)
+                except Exception:
+                    self._send_json({"entries": [], "total": 0})
+                return
+
             if path == "/api/prefs":
                 self._send_json(load_prefs())
                 return
 
             if path == "/api/status":
-                inputs = []
-                subs = []
+                inputs, subs = [], []
                 try:
                     _, _, iraw = tvh_request("/api/status/inputs", admin=True)
                     inputs = json.loads(iraw.decode("utf-8")).get("entries", [])
@@ -336,12 +650,20 @@ class Handler(BaseHTTPRequestHandler):
                     subs = json.loads(sraw.decode("utf-8")).get("entries", [])
                 except Exception:
                     pass
+                caps = detect_capabilities()
                 self._send_json({
                     "tuners": inputs,
                     "tuner_count": len(inputs) if inputs else 4,
                     "subscriptions": subs,
                     "disk": get_disk_status(),
-                    "postproc": parse_postproc_status(),
+                    "postproc": parse_postproc_status() if caps["postproc_enabled"] else {"jobs": [], "tail": ""},
+                    "capabilities": caps,
+                    "last_epg_sync": _LAST_SYNC,
+                    "defaults": {
+                        "app_title": APP_TITLE,
+                        "time_format": TIME_FORMAT,
+                        "prime_hour": PRIME_TIME_HOUR,
+                    },
                 })
                 return
 
@@ -382,10 +704,8 @@ class Handler(BaseHTTPRequestHandler):
                 headers = {}
                 if "Range" in self.headers:
                     headers["Range"] = self.headers["Range"]
-                if qs.get("download", ["0"])[0] == "1":
-                    pass
                 req = urllib.request.Request(f"{TVH_URL}{target}", headers=headers)
-                opener = get_tvh_admin_opener() or urllib.request.build_opener()
+                opener = get_tvh_opener() or urllib.request.build_opener()
                 try:
                     r = opener.open(req, timeout=30)
                 except urllib.error.HTTPError as he:
@@ -411,7 +731,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"error": str(e)}, 500)
 
     def do_POST(self):
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = self._strip_base(parsed.path)
         try:
             body = self._read_json_body()
 
@@ -429,7 +750,8 @@ class Handler(BaseHTTPRequestHandler):
                     _FAILED_LOGINS.pop(ip, None)
                     tok = make_token(u)
                     sec = "; Secure" if self._is_https() else ""
-                    cookie = f"{COOKIE_NAME}={tok}; Path=/; Max-Age={SESSION_TTL}; HttpOnly; SameSite=Lax{sec}"
+                    cookie_path = BASE_PATH or "/"
+                    cookie = f"{COOKIE_NAME}={tok}; Path={cookie_path}; Max-Age={SESSION_TTL}; HttpOnly; SameSite=Lax{sec}"
                     self._send_json({"ok": True, "user": u}, 200, [("Set-Cookie", cookie)])
                 else:
                     fails.append(now)
@@ -438,7 +760,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/logout":
-                cookie = f"{COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+                cookie_path = BASE_PATH or "/"
+                cookie = f"{COOKIE_NAME}=; Path={cookie_path}; Max-Age=0; HttpOnly; SameSite=Lax"
                 self._send_json({"ok": True}, 200, [("Set-Cookie", cookie)])
                 return
 
@@ -450,35 +773,31 @@ class Handler(BaseHTTPRequestHandler):
                 prefs = load_prefs()
                 if "favorites" in body and isinstance(body["favorites"], list):
                     prefs["favorites"] = [str(x) for x in body["favorites"]]
+                if "time_format" in body and body["time_format"] in ("auto", "12h", "24h"):
+                    prefs["time_format"] = body["time_format"]
+                if "prime_hour" in body:
+                    ph = body["prime_hour"]
+                    prefs["prime_hour"] = max(0, min(23, int(ph))) if ph not in (None, "") else None
+                if "density" in body and body["density"] in ("comfortable", "compact"):
+                    prefs["density"] = body["density"]
+                if "default_filter" in body and body["default_filter"] in ("guide", "fav", "all"):
+                    prefs["default_filter"] = body["default_filter"]
+                if "default_dvr_config" in body:
+                    prefs["default_dvr_config"] = str(body["default_dvr_config"] or "")
+                for k in ("default_pad_start", "default_pad_stop", "default_series_btype"):
+                    if k in body and body[k] is not None:
+                        prefs[k] = int(body[k])
                 save_prefs(prefs)
                 self._send_json({"ok": True, "prefs": prefs})
                 return
 
             if path == "/api/epg/sync":
-                dbs = [p for p in glob.glob(PLEX_DB_GLOB) if not p.endswith("-wal") and not p.endswith("-shm")]
-                if not dbs:
-                    self._send_json({"error": "Plex EPG database not found"}, 404)
+                req_source = str(body.get("source") or "").strip().lower()
+                ok, msg = run_epg_sync(req_source)
+                if not ok:
+                    self._send_json({"error": msg}, 500)
                     return
-                dbs.sort(key=lambda p: os.path.getsize(p), reverse=True)
-                res = subprocess.run(
-                    [
-                        "python3",
-                        EXPORT_SCRIPT,
-                        "--db", dbs[0],
-                        "--out", XMLTV_OUT,
-                        "--sock", XMLTV_SOCK,
-                        "--tvh-url", TVH_URL,
-                        "--passwd-glob", PASSWD_GLOB,
-                        "--push",
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-                if res.returncode != 0:
-                    self._send_json({"error": (res.stderr or res.stdout or "Sync failed").strip()}, 500)
-                    return
-                self._send_json({"ok": True, "output": res.stdout.strip()})
+                self._send_json({"ok": True, "output": msg})
                 return
 
             if path == "/api/dvr/record_event":
@@ -577,6 +896,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if "--healthcheck" in sys.argv[1:]:
+        hc_url = f"http://127.0.0.1:{PORT}{BASE_PATH}/health"
+        with urllib.request.urlopen(hc_url, timeout=3) as resp:
+            sys.exit(0 if resp.status == 200 else 1)
+    if EPG_SYNC_INTERVAL_HOURS > 0:
+        threading.Thread(target=epg_sync_loop, daemon=True).start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"Tvheadend DVR UI listening on 0.0.0.0:{PORT} -> {TVH_URL}", flush=True)
+    print(f"{APP_TITLE} listening on 0.0.0.0:{PORT}{BASE_PATH} -> {TVH_URL}", flush=True)
     server.serve_forever()

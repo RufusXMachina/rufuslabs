@@ -1,0 +1,22 @@
+services:
+  kometa:
+    image: kometateam/kometa:latest
+    container_name: kometa
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - TZ=${TZ}
+      - KOMETA_TIME=06:00 # Runs automatically at 6 AM daily
+    volumes:
+      - /opt/stacks/kometa/config:/config:rw
+      - /opt/stacks/kometa/assets:/assets:rw
+    networks:
+      - media_network
+
+networks:
+  media_network:
+    external: true

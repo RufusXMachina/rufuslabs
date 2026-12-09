@@ -1,0 +1,22 @@
+services:
+  kavita:
+    image: jvmilazz0/kavita:latest
+    container_name: kavita
+    networks:
+      - media_network
+    ports:
+      - 5005:5000
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Los_Angeles}
+    volumes:
+      - ./config:/kavita/config
+      - /mnt/media/data/books:/books:ro
+    restart: unless-stopped
+
+networks:
+  media_network:
+    external: true

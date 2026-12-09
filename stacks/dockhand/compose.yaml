@@ -1,0 +1,26 @@
+services:
+  dockhand:
+    image: fnsys/dockhand:latest
+    container_name: dockhand
+    restart: unless-stopped
+    # Runs as user 1000 (steve) and your host's docker group (988)
+    user: "1000:988"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    ports:
+      - "3000:3000"
+    env_file:
+      - /opt/stacks/common.env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      - /opt/stacks/dockhand/data:/app/data
+      - /opt/stacks:/opt/stacks:rw                    
+    environment:
+      - TZ=${TZ}
+    networks:
+      - media_network
+
+networks:
+  media_network:
+    external: true

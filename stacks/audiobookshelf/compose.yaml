@@ -1,0 +1,23 @@
+services:
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    container_name: audiobookshelf
+    networks:
+      - media_network
+    ports:
+      - 13378:80
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/Los_Angeles}
+    volumes:
+      - /mnt/media/data/books/Audiobooks:/audiobooks
+      - ./config:/config
+      - ./config/metadata:/metadata
+    restart: unless-stopped
+
+networks:
+  media_network:
+    external: true

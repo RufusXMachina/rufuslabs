@@ -1,0 +1,22 @@
+services:
+  wizarr:
+    image: ghcr.io/wizarrrr/wizarr:latest
+    container_name: wizarr
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    ports:
+      - 5690:5690
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - TZ=${TZ:-America/Los_Angeles}
+    volumes:
+      - ./data:/data/database
+    networks:
+      - media_network
+
+networks:
+  media_network:
+    external: true

@@ -3,14 +3,23 @@ services:
     image: freshrss/freshrss:latest
     container_name: freshrss
     restart: unless-stopped
+    networks:
+      - media_network
     ports:
       - 8285:80
+    env_file:
+      - /opt/stacks/common.env
     environment:
-      - TZ=America/Los_Angeles
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
       - CRON_MIN=*/20
     volumes:
       - /opt/stacks/freshrss/data:/var/www/FreshRSS/data
     dns:
       - 10.0.0.31
       - 1.1.1.1
-networks: {}
+
+networks:
+  media_network:
+    external: true

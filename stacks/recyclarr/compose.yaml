@@ -1,0 +1,21 @@
+services:
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:8
+    container_name: recyclarr
+    restart: unless-stopped
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    user: 1000:1000
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - TZ=${TZ:-America/Los_Angeles}
+    volumes:
+      - ./config:/config
+    networks:
+      - media_network
+
+networks:
+  media_network:
+    external: true

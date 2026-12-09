@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 DEFAULT_DB_GLOB = (
-    "/opt/stacks/plex-stack/config/plex/Library/Application Support/"
+    "/opt/stacks/plex/config/Library/Application Support/"
     "Plex Media Server/Plug-in Support/Databases/tv.plex.providers.epg.cloud-*.db"
 )
 DEFAULT_OUT = "/opt/stacks/tvheadend/XMLTV/guide.xml"
@@ -126,6 +126,7 @@ def build_xmltv(db_path: str, lookback_sec: int = 7200) -> tuple[bytes, dict]:
             mi.channel_id,
             mi.begins_at,
             mi.ends_at,
+            mi.extra_data,
             m.id,
             m.metadata_type,
             m.title,
@@ -159,6 +160,7 @@ def build_xmltv(db_path: str, lookback_sec: int = 7200) -> tuple[bytes, dict]:
             channel_id,
             begins_at,
             ends_at,
+            mi_extra,
             m_id,
             m_type,
             m_title,
@@ -236,12 +238,29 @@ def build_xmltv(db_path: str, lookback_sec: int = 7200) -> tuple[bytes, dict]:
         for g in genres[:4]:
             ET.SubElement(prog_el, "category", {"lang": "en"}).text = g
 
-        if isinstance(m_orig_avail, (int, float)) and m_orig_avail < (begins_at - 86400):
+        is_premiere = False
+        if mi_extra:
             try:
-                orig_str = datetime.fromtimestamp(int(m_orig_avail), tz=timezone.utc).strftime("%Y%m%d%H%M%S +0000")
-                ET.SubElement(prog_el, "previously-shown", {"start": orig_str})
+                is_premiere = str(json.loads(mi_extra).get('at:premiere') or '') == '1'
             except Exception:
-                ET.SubElement(prog_el, "previously-shown")
+                pass
+
+        has_past_orig = isinstance(m_orig_avail, (int, float)) and m_orig_avail < (begins_at - 43200)
+        is_live_news_or_sports = bool(genres) and genres[0] in ('News', 'Sports')
+        is_paid_prog = (m_title or '') == 'Paid Programming' or (gp_title or '') == 'Paid Programming'
+
+        if is_premiere:
+            ET.SubElement(prog_el, 'new')
+        elif has_past_orig:
+            try:
+                orig_str = datetime.fromtimestamp(int(m_orig_avail), tz=timezone.utc).strftime('%Y%m%d%H%M%S +0000')
+                ET.SubElement(prog_el, 'previously-shown', {'start': orig_str})
+            except Exception:
+                ET.SubElement(prog_el, 'previously-shown')
+        elif m_type == 4 and not is_live_news_or_sports and not is_paid_prog:
+            ET.SubElement(prog_el, 'previously-shown')
+        elif m_type == 1 and isinstance(m_year, int) and m_year < datetime.fromtimestamp(int(begins_at), tz=timezone.utc).year:
+            ET.SubElement(prog_el, 'previously-shown')
 
         if m_rating:
             r_el = ET.SubElement(prog_el, "rating", {"system": "VCHIP"})

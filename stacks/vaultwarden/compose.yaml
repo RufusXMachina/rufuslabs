@@ -12,6 +12,8 @@ services:
       - "3090:80"
     environment:
       - TZ=America/Los_Angeles
+      - SIGNUPS_ALLOWED=false
+      - DOMAIN=https://vaultwarden.example.com
     volumes:
       - /opt/stacks/vaultwarden/data:/data
 

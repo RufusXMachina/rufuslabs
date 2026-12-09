@@ -1,0 +1,23 @@
+services:
+  chaptarr:
+    image: chaptarr/chaptarr:latest
+    container_name: chaptarr
+    restart: unless-stopped
+    ports:
+      - "8789:8789"
+    networks:
+      - media_network
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - UMASK=${UMASK}
+      - TZ=${TZ}
+    volumes:
+      - ./config:/config
+      - /mnt/media/data:/data
+
+networks:
+  media_network:
+    external: true

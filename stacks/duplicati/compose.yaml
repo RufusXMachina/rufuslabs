@@ -1,0 +1,29 @@
+services:
+  duplicati:
+    image: lscr.io/linuxserver/duplicati:latest
+    container_name: duplicati
+    restart: unless-stopped
+    ports:
+      - 8200:8200
+    env_file:
+      - /opt/stacks/common.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      - DUPLICATI__WEBSERVICE_PASSWORD=${DUPLICATI_PASSWORD}
+      - SETTINGS_ENCRYPTION_KEY=${DUPLICATI_ENCRYPTION_KEY}
+    volumes:
+      - ./duplicati_config:/config
+      - /opt/stacks:/source/opt_stacks:ro
+      - /home/steve/docker:/source/docker_stacks:ro
+      - /etc:/source/host_etc:ro
+      - /home:/source/host_home:ro
+      - /usr/local/bin:/source/host_usr_local_bin:ro
+      - /mnt/synology/backups/Elitedesk:/backups
+    networks:
+      - media_network
+
+networks:
+  media_network:
+    external: true
