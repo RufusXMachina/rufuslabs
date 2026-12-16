@@ -83,8 +83,38 @@ if [ -z "$EP" ]; then
     EP="$(date '+%Y-%m-%d')"
 fi
 
-OUT_NAME="$TITLE - $EP"
-[ -n "$SUB" ] && OUT_NAME="$OUT_NAME - $SUB"
+# Match existing Sonarr show folder in TV_DEST_DIR (e.g. "Late Night With Seth Meyers (2014)")
+# and standardize episode numbering (SxxExx zero-padded) + subtitle length (max 90 chars) to match Sonarr.
+SERIES_FOLDER="$TITLE"
+if [ -d "$TV_DEST_DIR" ] && command -v python3 >/dev/null 2>&1; then
+    MATCHED_FOLDER="$(TV_DEST_DIR="$TV_DEST_DIR" SHOW_TITLE="$TITLE" python3 - << 'PY'
+import os, re
+def norm(s):
+    s = re.sub(r'\(\d{4}\)', '', s or '')
+    return re.sub(r'[^a-z0-9]+', '', s.lower())
+want = norm(os.environ.get('SHOW_TITLE', ''))
+dest = os.environ.get('TV_DEST_DIR', '/data/tv')
+if want and os.path.isdir(dest):
+    cands = [d for d in sorted(os.listdir(dest)) if os.path.isdir(os.path.join(dest, d)) and norm(d) == want]
+    if cands:
+        # Prefer folder with (YYYY) year if multiple exist, matching Sonarr's {Series Title} ({Year})
+        with_yr = [c for c in cands if re.search(r'\(\d{4}\)$', c)]
+        print(with_yr[0] if with_yr else cands[0])
+PY
+)"
+    [ -n "$MATCHED_FOLDER" ] && SERIES_FOLDER="$MATCHED_FOLDER"
+fi
+
+# Zero-pad SxxExx (e.g. S4E7 -> S04E07) to match Sonarr S{season:00}E{episode:00}
+if echo "$EP" | grep -qiE '^S[0-9]+E[0-9]+$'; then
+    S_NUM="$(echo "$EP" | sed -nE 's/^[Ss]([0-9]+)[Ee]([0-9]+)$//p')"
+    E_NUM="$(echo "$EP" | sed -nE 's/^[Ss]([0-9]+)[Ee]([0-9]+)$//p')"
+    EP="$(printf 'S%02dE%02d' "$((10#$S_NUM))" "$((10#$E_NUM))")"
+fi
+
+SUB_CLEAN="${SUB:0:90}"
+OUT_NAME="$SERIES_FOLDER - $EP"
+[ -n "$SUB_CLEAN" ] && OUT_NAME="$OUT_NAME - $SUB_CLEAN"
 
 WORK_DIR="$(dirname "$INPUT_FILE")"
 TARGET_FILE="$INPUT_FILE"
@@ -125,7 +155,7 @@ if [ "$RUN_COMSKIP" = "true" ]; then
 fi
 
 if [ "$ORGANIZE_SHOWS" = "true" ]; then
-    DEST_DIR="${TV_DEST_DIR%/}/${TITLE}"
+    DEST_DIR="${TV_DEST_DIR%/}/${SERIES_FOLDER}"
     if echo "$EP" | grep -qiE '^S[0-9]+'; then
         SEASON_NUM="$(echo "$EP" | sed -nE 's/^[Ss]([0-9]+).*/\1/p')"
         if [ -n "$SEASON_NUM" ]; then
