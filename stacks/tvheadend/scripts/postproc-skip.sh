@@ -10,7 +10,7 @@ ORGANIZE_SHOWS="${ORGANIZE_SHOWS:-true}"
 TV_DEST_DIR="${TV_DEST_DIR:-/data/tv}"
 COMSKIP_INI="${COMSKIP_INI:-/config/comskip/comskip.ini}"
 PLEX_URL="${PLEX_URL:-http://10.0.0.31:32400}"
-PLEX_TOKEN="${PLEX_TOKEN:-}"
+PLEX_TOKEN="${PLEX_TOKEN:-YOUR_PLEX_TOKEN}"
 PLEX_SECTION_ID="${PLEX_SECTION_ID:-2}"
 
 INPUT_FILE="$1"
@@ -106,10 +106,8 @@ PY
 fi
 
 # Zero-pad SxxExx (e.g. S4E7 -> S04E07) to match Sonarr S{season:00}E{episode:00}
-if echo "$EP" | grep -qiE '^S[0-9]+E[0-9]+$'; then
-    S_NUM="$(echo "$EP" | sed -nE 's/^[Ss]([0-9]+)[Ee]([0-9]+)$//p')"
-    E_NUM="$(echo "$EP" | sed -nE 's/^[Ss]([0-9]+)[Ee]([0-9]+)$//p')"
-    EP="$(printf 'S%02dE%02d' "$((10#$S_NUM))" "$((10#$E_NUM))")"
+if [[ "$EP" =~ ^[Ss]([0-9]+)[Ee]([0-9]+)$ ]]; then
+    EP="$(printf 'S%02dE%02d' "$((10#${BASH_REMATCH[1]}))" "$((10#${BASH_REMATCH[2]}))")"
 fi
 
 SUB_CLEAN="${SUB:0:90}"

@@ -1,18 +1,23 @@
 - id: 'front_porch_person_and_animal_alert'
   alias: 'Front Porch Person & Animal Alert'
-  description: 'Send push notification with snapshot via Frigate MQTT events and open Front Porch camera card'
+  description: 'Send push notification with snapshot via Frigate MQTT events when someone enters the porch zone'
   trigger:
     - platform: mqtt
       topic: frigate/events
   condition:
     - condition: template
       value_template: >-
+        {% set after = trigger.payload_json['after'] %}
+        {% set before = trigger.payload_json['before'] %}
+        {% set t = trigger.payload_json['type'] %}
         {{
-          trigger.payload_json['after']['camera'] == 'front_porch'
-          and trigger.payload_json['after']['label'] in ['person', 'dog', 'cat']
+          after['camera'] == 'front_porch'
+          and after['label'] in ['person', 'dog', 'cat']
+          and 'porch' in (after.get('entered_zones') or [])
           and (
-            trigger.payload_json['type'] == 'new'
-            or (trigger.payload_json['type'] == 'end' and trigger.payload_json['after']['has_clip'])
+            t == 'new'
+            or (t == 'update' and 'porch' not in (before.get('entered_zones') or []))
+            or (t == 'end' and after.get('has_clip'))
           )
         }}
   action:
@@ -61,6 +66,8 @@
     - condition: template
       value_template: "{{ trigger.from_state.state not in ['unavailable', 'unknown'] }}"
   action:
+    - delay:
+        seconds: 3
     - variables:
         state_label: >-
           {% set s = trigger.to_state.state %}
@@ -69,7 +76,18 @@
           {% elif s == 'disarmed' %}Disarmed
           {% elif s == 'triggered' %}ALARM TRIGGERED!
           {% else %}{{ s | title }}{% endif %}
-        detail: "{{ trigger.to_state.attributes.last_event_info or trigger.to_state.attributes.changed_by or ('Status changed to ' ~ state_label) }}"
+        prev_info: "{{ trigger.from_state.attributes.get('last_event_info', '') }}"
+        curr_info: "{{ state_attr('alarm_control_panel.alarm_control_panel', 'last_event_info') or '' }}"
+        prev_by: "{{ trigger.from_state.attributes.get('changed_by', '') }}"
+        curr_by: "{{ state_attr('alarm_control_panel.alarm_control_panel', 'changed_by') or '' }}"
+        detail: >-
+          {% if curr_info and curr_info != prev_info %}
+            {{ curr_info }}
+          {% elif curr_by and curr_by != prev_by %}
+            {{ state_label }} by {{ curr_by }}
+          {% else %}
+            Status changed to {{ state_label }}
+          {% endif %}
     - action: notify.mobile_app_pixel_10_pro_xl
       data:
         title: "SimpliSafe: {{ state_label }}"
